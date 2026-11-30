@@ -10,6 +10,22 @@ Suraksha is a **hardware-first, agentic companion** for aging at home: Galaxy Wa
 
 Amma (72, Bengaluru) wears the watch or keeps her phone on her, and talks to Suraksha in Hindi or Hinglish. Rahul and Priya get a calm family view. They are notified only when something is actually wrong — and only the person who can show up is asked first.
 
+## Run it without any keys
+
+Needs Python 3.11+ and Node.js 20+. The first run downloads the dependencies.
+
+```bash
+sh start.sh
+```
+
+Then open <http://localhost:3000/parent> (the parent) and <http://127.0.0.1:3000/home> (family; pick Family or Neighbour in the menu at the top). Stop with Ctrl-C. The data is made-up sample data, both servers listen only on your own machine, and the sign-in is replaced by that menu.
+
+| Works with no keys | Needs a key |
+| --- | --- |
+| All screens, the Help button, alerts to family, "ask my son to call me in the evening" (typed, with sample busy hours), spoken replies (needs internet) | Speaking to it and free conversation: `GROQ_API_KEY` (free at console.groq.com). Google Calendar and real phone calls: see `ally/.env.example` |
+
+Put any key in `ally/.env`, which git ignores.
+
 **Build story:** [`docs/suraksha-build-story.md`](docs/suraksha-build-story.md) (describes the original AWS build)  
 **API / agent runbook:** [`ally/README.md`](ally/README.md)
 
