@@ -4,13 +4,13 @@ const STEPS = [
   {
     n: "01",
     title: "Learn what's normal",
-    body: "Wake window, first movement, how long a morning call usually lasts, how Amma actually sounds. Thirteen days of seeded history — labeled as simulated — lock the baseline.",
+    body: "Wake window, first movement, how long a morning call usually lasts, how Aunty actually sounds. Thirteen days of seeded history — labeled as simulated — lock the baseline.",
     tag: "Routine Model",
   },
   {
     n: "02",
     title: "Companion, not a monitor",
-    body: "Good morning. Don't forget your tablets. Don't tell Priya about my BP. The Companion Agent is the only voice Amma hears. Family hears nothing.",
+    body: "Good morning. Don't forget your tablets. Don't tell Priya about my BP. The Companion Agent is the only voice Aunty hears. Family hears nothing.",
     tag: "Companion Agent · Tier 1",
   },
   {
@@ -21,7 +21,7 @@ const STEPS = [
   },
   {
     n: "04",
-    title: "Ask Amma first",
+    title: "Ask Aunty first",
     body: "“You're usually up by now — everything okay?” Investigation happens before anyone in the family is looped in. Dignity first.",
     tag: "Investigation Agent · Tier 1",
   },
@@ -35,7 +35,7 @@ const STEPS = [
   {
     n: "06",
     title: "Escalate only if necessary",
-    body: "A neighbour is contacted only if Amma says yes — enforced by a Cedar policy, not a prompt. Most days never get here. That's the product.",
+    body: "A neighbour is contacted only if Aunty says yes — enforced by a Cedar policy, not a prompt. Most days never get here. That's the product.",
     tag: "Tier 3 · confirmation",
   },
 ];

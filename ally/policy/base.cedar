@@ -3,7 +3,7 @@
 // Cedar semantics: an explicit forbid always overrides a permit.
 
 @id("parent-owns-her-data")
-@desc("Amma can see and manage everything Ally knows about her.")
+@desc("Aunty can see and manage everything Ally knows about her.")
 permit(principal is Parent, action, resource);
 
 @id("children-receive-updates")
@@ -24,14 +24,22 @@ when { resource in [Topic::"routine", Topic::"mood", Topic::"health", Topic::"sa
 permit(principal is Family, action == Action::"send_note", resource == Topic::"self");
 
 @id("conversations-stay-private")
-@desc("Amma's conversations with Ally are never shown to anyone else.")
+@desc("Aunty's conversations with Ally are never shown to anyone else.")
 forbid(principal, action, resource == Topic::"conversation")
 unless { principal is Parent };
 
 @id("neighbour-only-with-consent")
-@desc("A neighbour is contacted only if Amma says yes, or in a critical emergency when no one else responds.")
+@desc("A neighbour is contacted only if Aunty says yes, or in a critical emergency when no one else responds.")
 permit(principal is Neighbour, action == Action::"contact_neighbour", resource == Topic::"safety")
 when {
   context.parent_confirmed ||
   (context.escalation_timed_out && context.severity == "critical")
+};
+
+@id("neighbour-first-for-falls")
+@desc("If Aunty agreed in advance, her neighbour is asked at the same time as her nearest child when she may have fallen.")
+permit(principal is Neighbour, action == Action::"contact_neighbour", resource == Topic::"safety")
+when {
+  context has fall_preconsent && context.fall_preconsent == true &&
+  context has reason && context.reason == "fall"
 };

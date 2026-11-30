@@ -49,7 +49,7 @@ android {
 
     defaultConfig {
         applicationId = "com.rakshak.wear"
-        minSdk = 30
+        minSdk = 28 // Wear OS 2 (e.g. Fossil Gen 5E) and later
         targetSdk = 35
         versionCode = 9
         versionName = "2.1.5"
@@ -91,10 +91,6 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
-
-    // Heart rate + daily steps (Galaxy Watch / Wear OS)
-    implementation("androidx.health:health-services-client:1.0.0")
 
     // Optional SpO₂: drop samsung-health-sensor-api.aar into app/libs/ (see libs/README.md)
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))

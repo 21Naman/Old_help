@@ -64,6 +64,12 @@ export interface SurakshaAlertView {
   escalation_id?: string | null;
   /** Which device raised it, when the API says: "watch" (Wear OS) or "phone" (Android sensors). */
   source?: "watch" | "phone" | string | null;
+  /** Falls only: the get-up vote. */
+  fall_tier?: "HARA" | "PEELA" | "LAAL" | "GREY" | null;
+  votes?: Record<string, "up" | "down" | "abstain"> | null;
+  flags?: string[] | null;
+  peela_member?: string | null;
+  help_pressed?: boolean | null;
 }
 
 export interface ConsentRule {
@@ -124,7 +130,10 @@ export interface ProactiveMessage {
     | "family_update"
     | "escalation_ask"
     | "escalation_update"
-    | "all_clear";
+    | "all_clear"
+    | "stay"
+    | "peela_said"
+    | "peela_call";
   title: string;
   body: string;
   data?: Record<string, string>;
@@ -147,6 +156,11 @@ export interface Escalation {
   status: string;
   current_contact?: string | null;
   responder?: string | null;
+  /** Neighbour asked at the same time as the child, and people asked when the helper is overdue. */
+  parallel?: string[] | null;
+  backup?: string[] | null;
+  eta_at?: string | null;
+  still_on_floor?: boolean | null;
   contacted?: string[];
   created_at: string;
   timeline: EscalationEvent[];
@@ -170,7 +184,7 @@ export interface HandoffNote {
 
 export const EMPTY_SURAKSHA: SurakshaState = {
   parent_id: "amma",
-  parent_name: "Amma",
+  parent_name: "Aunty",
   language: "hi-IN",
   honesty: "Days before today are simulated history used to establish a baseline. Today is live.",
   history_simulated: true,

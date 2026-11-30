@@ -19,7 +19,7 @@ export default function LandingPage() {
           "Parents hate being watched.",
           "Both are right.",
         ]}
-        note="Cameras and panic alerts steal independence. Silence leaves families guessing. Suraksha sits in between: it learns Amma's normal, talks to her first, and only then coordinates the person who can actually show up."
+        note="Cameras and panic alerts steal independence. Silence leaves families guessing. Suraksha sits in between: it learns Aunty's normal, talks to her first, and only then coordinates the person who can actually show up."
       />
 
       <HowItWorks />

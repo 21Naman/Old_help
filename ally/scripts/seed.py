@@ -1,4 +1,4 @@
-"""Seed Amma's profile, family roster and 13 days of *simulated* history (dated relative to today).
+"""Seed Aunty's profile, family roster and 13 days of *simulated* history (dated relative to today).
 
 Optionally creates sign-in users for the parent tablet and each family member (username = member id,
 the parent's username is "amma").

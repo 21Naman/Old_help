@@ -104,7 +104,7 @@ def current_identity(
 
 def require_parent(identity: Identity) -> Identity:
     if not identity.is_parent:
-        raise Forbidden("Only Amma's own device can do this.")
+        raise Forbidden("Only Aunty's own device can do this.")
     return identity
 
 

@@ -18,7 +18,7 @@ class AllyHttp(
 ) {
     private val tag = "AllyHttp"
 
-    /** kind: wake | fall | im_okay | activity. Null readings are omitted rather than sent as zero. */
+    /** kind: wake | fall | help | im_okay | activity | heartbeat. Null readings are omitted rather than sent as zero. */
     fun postWatch(kind: String, steps: Int? = null): Boolean {
         val json = JSONObject()
             .put("kind", kind)

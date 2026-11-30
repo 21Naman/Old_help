@@ -47,7 +47,7 @@ export function Hero() {
           </motion.h1>
 
           <motion.p className="hero-lede" {...rise(0.18)}>
-            Suraksha learns what&apos;s normal for Amma — then checks in with her first.
+            Suraksha learns what&apos;s normal for Aunty — then checks in with her first.
             Family only hears when something is actually off, and only the person
             who can actually show up. Most days, Suraksha says nothing at all.
             That&apos;s the point.
@@ -55,7 +55,7 @@ export function Hero() {
 
           <motion.div className="hero-ctas" {...rise(0.22)}>
             <Link href="/parent" className="btn btn-primary">
-              Talk to Amma
+              Talk to Aunty
               <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                 <path
                   strokeLinecap="round"
@@ -77,7 +77,7 @@ export function Hero() {
 
           <motion.dl className="hero-stats" {...rise(0.34)}>
             {[
-              { n: "T1", l: "Check in with Amma" },
+              { n: "T1", l: "Check in with Aunty" },
               { n: "T2", l: "Ask the right person" },
               { n: "T3", l: "Only if needed" },
             ].map((s) => (

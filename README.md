@@ -2,6 +2,8 @@
 
 **Family care for an aging parent — without watching her.**
 
+> **Speech-to-text today:** Wispr Flow is wired in as the first provider, but its API needs approved access. Without a `WISPR_API_KEY`, every clip is transcribed by Groq Whisper.
+
 > Most days, Suraksha says nothing at all. That’s the point.
 
 Suraksha is a **hardware-first, agentic companion** for aging at home: Galaxy Watch and/or an Android phone + tablet voice + long-term memory + proactive care + consent-aware family escalation — running entirely on **free services** (Render, Neon Postgres, Groq / Gemini, Wispr Flow, Edge TTS).

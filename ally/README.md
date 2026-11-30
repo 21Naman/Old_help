@@ -2,6 +2,8 @@
 
 Family care for an aging parent, **without making her feel watched**.
 
+> **Speech-to-text today:** Wispr Flow is wired in as the first provider, but its API needs approved access. Without a `WISPR_API_KEY`, every clip is transcribed by Groq Whisper.
+
 > Most days, Ally says nothing at all. That's the point.
 
 Amma (72, Bengaluru, speaks Hindi) talks to Ally on a tablet and wears a watch, keeps her phone on her, or both. Her children, Rahul (Pune) and Priya (Bengaluru), get a calm dashboard. They only get a push notification when something is actually wrong. Amma decides what they may know, by voice.

@@ -1580,3 +1580,135 @@ button.list-row {
     animation: none;
   }
 }
+
+/* =========================================================
+   App screens (Aunty, family, neighbour): flat cards, firm
+   2px outlines, hard shadows and a dotted canvas, in quiet
+   colours. Scoped to .app-skin so the landing page is untouched.
+   ========================================================= */
+.app-skin {
+  --paper: #eef0eb;
+  --paper-deep: #f5f6f2;
+  --paper-sunk: #e4e8e2;
+  --card: #ffffff;
+  --ink: #1f2622;
+  --ink-soft: #49524d;
+  --ink-faint: #6b746f;
+  --line: #d9ded8;
+  --line-strong: #1f2622;
+  --alert: #a23f34;
+  --alert-wash: #f6e7e4;
+  --warn: #7d5f1d;
+  --warn-wash: #f4eedc;
+  --ok: #3a684f;
+  --ok-wash: #e4eee7;
+  --sage: #cfd9d4;
+  --sh: 3px 3px 0 0 var(--ink);
+  --sh-lg: 5px 5px 0 0 var(--ink);
+  --font-sans: "Satoshi", var(--font-instrument), var(--font-devanagari), system-ui, sans-serif;
+  --font-display: "Cabinet Grotesk", var(--font-devanagari), system-ui, sans-serif;
+
+  min-height: 100dvh;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  background-color: var(--paper);
+  background-image: radial-gradient(circle, rgb(31 38 34 / 0.08) 1.5px, transparent 1.5px);
+  background-size: 32px 32px;
+}
+
+.app-skin h1 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.app-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 3.25rem;
+  padding: 0 16px;
+  background: var(--sage);
+  border-bottom: 2px solid var(--ink);
+}
+
+.app-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+}
+
+.app-skin .panel {
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: var(--sh);
+}
+
+.app-skin .card-title {
+  margin: -1rem -1rem 0;
+  padding: 11px 1rem;
+  border-bottom: 2px solid var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.app-skin .label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.app-skin .tag {
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+}
+
+.app-skin .btn {
+  justify-content: center;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: var(--sh);
+  font-weight: 700;
+  transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease);
+}
+
+.app-skin .btn-primary,
+.app-skin .btn-primary:hover { background: var(--ink); color: #fff; }
+.app-skin .btn-primary { box-shadow: 3px 3px 0 0 #8b9a93; }
+.app-skin .btn-ghost,
+.app-skin .btn-ghost:hover { background: var(--card); color: var(--ink); }
+.app-skin .btn-alert { background: var(--alert); color: #fff; }
+
+.app-skin .btn:hover,
+.app-skin .btn:active,
+.app-skin .mic:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 var(--ink);
+  filter: none;
+}
+
+.app-skin .field {
+  border: 2px solid var(--ink);
+  background: var(--card);
+}
+
+.app-skin .mic {
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 0 #8b9a93;
+}
+
+.app-skin :focus-visible {
+  outline: 3px solid #5b7f9e;
+  outline-offset: 2px;
+}

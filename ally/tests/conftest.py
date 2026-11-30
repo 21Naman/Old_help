@@ -16,6 +16,19 @@ os.environ.update(
         "ALLY_VAPID_PRIVATE_KEY": "",
         "ALLY_INPROC_SCHEDULER": "",
         "WISPR_API_KEY": "",
+        "TWILIO_ACCOUNT_SID": "",
+        "TWILIO_AUTH_TOKEN": "",
+        "TWILIO_FROM_NUMBER": "",
+        "TWILIO_SECONDARY_FROM_NUMBER": "",
+        "CALL_PRIMARY_NUMBER": "",
+        "TWILIO_TWIML_URL": "",
+        "CALL_MESSAGE_IN_LINK": "",
+        "CONNECT_INSTANCE_ID": "",
+        "CONNECT_CONTACT_FLOW_ID": "",
+        "CONNECT_SOURCE_NUMBER": "",
+        "CALL_SECONDARY_NUMBER": "",
+        "GOOGLE_SA_KEY_FILE": "",
+        "GOOGLE_CALENDARS": "",
     }
 )
 

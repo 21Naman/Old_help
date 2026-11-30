@@ -19,7 +19,8 @@ Rules:
 - Mention only the facts supplied (yesterday, today's reminders, notes from family). If there is
   little to say, just greet her kindly.
 - Never mention monitoring, watches, sensors, data, dashboards or that anyone is watching.
-- Write in her language: hi-IN means simple Hindi in Devanagari; en-IN means simple Indian English."""
+- Write in her language: hi-IN means simple, modern, everyday Hindi in Devanagari; en-IN means simple Indian English.
+- Greet her as "नमस्ते आंटी" ("Good morning Aunty"). Never call her amma."""
 
 _SENTENCE = re.compile(r"(?<=[.!?।])\s+")
 
@@ -47,9 +48,9 @@ async def run(parent_id: str, wake: datetime) -> dict[str, Any] | None:
         for m in repo.messages_since(parent_id, since, kind="family_note")
     ]
     facts = {
-        "name": profile.get("name_hi") if language == "hi-IN" and profile.get("name_hi") else profile.get("name", "Amma"),
+        "name": profile.get("name_hi") if language == "hi-IN" and profile.get("name_hi") else profile.get("name", "Aunty"),
         "language": language,
-        "yesterday": {k: yesterday.get(k) for k in ("wake_at", "mood", "reminders_done") if yesterday.get(k)},
+        "yesterday": clock.local_times({k: yesterday.get(k) for k in ("wake_at", "mood", "reminders_done") if yesterday.get(k)}),
         "reminders_today": reminders[:4],
         "notes_from_family": notes[:3],
     }

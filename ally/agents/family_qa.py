@@ -45,7 +45,7 @@ def read_day_log(tool_context: ToolContext, days: int = 3) -> str:
         days: Number of recent days including today (1-14).
     """
     rows = [
-        {"id": f"day:{d['date']}", "date": d["date"], **{k: d.get(k) for k in ("wake_at", "checkin_at", "reminders_done")}}
+        {"id": f"day:{d['date']}", "date": d["date"], **clock.local_times({k: d.get(k) for k in ("wake_at", "checkin_at", "reminders_done")})}
         for d in _days(tool_context, days)
     ]
     return _record(tool_context, rows)
@@ -83,7 +83,7 @@ def read_alerts(tool_context: ToolContext) -> str:
     rows = [
         {
             "id": f"alert:{a['id']}",
-            "at": a["created_at"],
+            "at": clock.parse_iso(a["created_at"]).strftime("%Y-%m-%d %H:%M"),
             "kind": a.get("kind"),
             "status": a.get("status"),
             "severity": (a.get("judgment") or {}).get("severity"),
@@ -117,7 +117,7 @@ NOT_SURE = "I'm not sure — I don't have a record of that."
 
 async def answer(parent_id: str, member: dict[str, Any], question: str) -> tuple[EvidenceAnswer, ConsentGuard]:
     profile = get_repo().get_profile(parent_id) or {}
-    name = profile.get("name", "Amma")
+    name = profile.get("name", "Aunty")
     evidence = Evidence()
     principal_type = "Neighbour" if member.get("role") == "neighbour" else "Family"
     guard = ConsentGuard(parent_id, requested_by=f"{principal_type}::{member['id']}", context={"tier": 1})

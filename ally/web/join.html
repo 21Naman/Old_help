@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suraksha · Join as family</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Syne:wght@800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #fff; --ink: #1d1b18; --muted: #6b655c; --line: #e4ddd2;
+    --hara: #2f7d4f; --peela: #b7860b; --laal: #b3261e; --grey: #6b6b6b; --accent: #1d1b18;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 440px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .02em; }
+  header small { color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .tier { display: inline-block; font-weight: 700; font-size: 13px; letter-spacing: .08em; padding: 4px 10px; border-radius: 999px; color: #fff; }
+  .HARA { background: var(--hara); } .PEELA { background: var(--peela); } .LAAL { background: var(--laal); } .GREY { background: var(--grey); }
+  h2 { font-size: 22px; margin: 10px 0 6px; }
+  p { margin: 6px 0; color: var(--muted); }
+  .votes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .vote { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+  .vote b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+  .up { color: var(--hara); } .down { color: var(--laal); } .abstain { color: var(--grey); }
+  .flags { margin-top: 10px; font-size: 14px; color: var(--laal); }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 14px; width: 100%; cursor: pointer; margin-top: 10px; }
+  .primary { background: var(--accent); color: #fff; }
+  .secondary { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; }
+  .mins { display: flex; gap: 6px; margin-top: 10px; }
+  .mins button { margin: 0; padding: 10px 0; background: transparent; border: 1px solid var(--line); }
+  .mins button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  input { font: inherit; width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 12px; margin-top: 10px; }
+  .err { color: var(--laal); font-size: 14px; min-height: 1.2em; }
+  .naive { background: #fff4d6; border-color: #ecd9a0; color: #6a5200; font-size: 14px; }
+  .floor { font-weight: 600; color: var(--laal); }
+  /* app theme (web/src/app/globals.css) */
+  :root {
+    --bg: oklch(0.98 0.012 85); --card: oklch(1 0 0); --ink: oklch(0.26 0.032 42); --muted: oklch(0.48 0.03 45);
+    --line: oklch(0.88 0.018 72); --hara: oklch(0.57 0.13 155); --peela: oklch(0.7 0.15 66); --laal: oklch(0.56 0.2 27);
+    --grey: oklch(0.64 0.022 50); --accent: oklch(0.26 0.032 42);
+  }
+  body { font-family: "Instrument Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif; font-weight: 500;
+    background: radial-gradient(oklch(0.26 0.032 42 / 0.07) 1px, transparent 1px) 0 0 / 22px 22px, var(--bg); -webkit-font-smoothing: antialiased; }
+  h1, h2 { font-family: "Syne", "Instrument Sans", "Noto Sans Devanagari", sans-serif; font-weight: 800; letter-spacing: -0.03em; }
+  .tier, .vote b, .lane, time { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .card { border-radius: 14px; box-shadow: 0 1px 2px oklch(0.26 0.032 42 / 0.03), 0 12px 32px -20px oklch(0.26 0.032 42 / 0.14); }
+  button.primary, button.secondary, button[data-min], .go { border-radius: 2px; }
+  button.primary:hover, .go:hover { background: var(--laal); }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Suraksha</h1><small id="who"></small></header>
+  <div id="app"></div>
+</main>
+<script>
+const API = location.pathname.replace(/\/join\/?$/, "");
+const $app = document.getElementById("app");
+let token = localStorage.getItem("suraksha_join_token");
+let me = localStorage.getItem("suraksha_join_me");
+let mins = 15;
+let busy = false;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function call(method, path, body) {
+  const res = await fetch(API + path, {
+    method, headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { signOut(); throw new Error("Please join again."); }
+  if (!res.ok) throw new Error(data.message || data.detail || "Something went wrong.");
+  return data;
+}
+
+function signOut() { localStorage.removeItem("suraksha_join_token"); token = null; last = ""; render(null); }
+
+function joinForm(msg = "") {
+  $app.innerHTML = `
+    <div class="card">
+      <h2>Join as Priya</h2>
+      <p>You'll get what Aunty's daughter in Bengaluru gets when something happens.</p>
+      <input id="code" placeholder="Demo code" autocomplete="off">
+      <button class="primary" id="go">Join</button>
+      <div class="err">${esc(msg)}</div>
+    </div>`;
+  document.getElementById("go").onclick = async () => {
+    try {
+      const out = await call("POST", "/demo/join", { code: document.getElementById("code").value });
+      token = out.token; me = out.member_id;
+      localStorage.setItem("suraksha_join_token", token); localStorage.setItem("suraksha_join_me", me);
+      tick();
+    } catch (e) { joinForm(e.message); }
+  };
+}
+
+const VOTE_NAMES = { words: "Her words", height: "Off the floor", movement: "Walking", voice: "Her voice" };
+
+function voteGrid(votes) {
+  if (!votes) return "";
+  return `<div class="votes">${Object.entries(VOTE_NAMES).map(([k, name]) => {
+    const v = votes[k] ?? "abstain";
+    return `<div class="vote"><b>${name}</b><span class="${esc(v)}">${esc(v === "abstain" ? "no reading" : v)}</span></div>`;
+  }).join("")}</div>`;
+}
+
+function etaText(e) {
+  if (!e.eta_at) return "";
+  const left = Math.round((new Date(e.eta_at) - Date.now()) / 60000);
+  return left > 0 ? ` · about ${left} min` : " · past their ETA";
+}
+
+function render(live) {
+  if (!token) return joinForm();
+  document.getElementById("who").innerHTML = `${esc(me)} · <a href="#" id="out">leave</a>`;
+  document.getElementById("out").onclick = ev => { ev.preventDefault(); signOut(); };
+  if (!live) return;
+  const amma = esc(live.parent_name);
+  const f = live.fall, e = live.escalation;
+  let html = live.naive_mode ? `<div class="card naive">Naive mode is on: "I'm okay" closes the alert, the old way.</div>` : "";
+
+  if (!f || ["resolved", "closed"].includes(f.status) && !(e && e.status === "accepted")) {
+    html += `<div class="card"><h2>All quiet</h2><p>Nothing needs you right now. This page updates by itself.</p>
+      ${f ? `<p>Last fall: ${new Date(f.created_at).toLocaleTimeString()} · ${esc(f.tier || "")} · ${esc(f.status)}</p>` : ""}</div>`;
+    $app.innerHTML = html; return;
+  }
+
+  html += `<div class="card">${f.tier ? `<span class="tier ${esc(f.tier)}">${esc(f.tier)}</span>` : `<span class="tier GREY">ASKING HER</span>`}`;
+  const asked = e && (e.current_contact === me || (e.parallel || []).includes(me)) && String(e.status).startsWith("asking");
+
+  if (f.status === "peela" && f.peela_member === me) {
+    html += `<h2>Please give ${amma} a call when you can</h2>
+      <p>Nothing urgent. Just tell us once you've spoken.</p>
+      <div class="row"><button class="primary" data-peela="spoke">I spoke to her</button>
+      <button class="secondary" data-peela="no_answer">No answer</button></div>`;
+  } else if (asked) {
+    html += `<h2>${amma} needs someone with her</h2><p>${f.help_pressed ? "She pressed Help." : "She may have fallen."} Can you go?</p>
+      <div class="mins">${[5, 10, 15, 30, 60].map(m => `<button data-min="${m}" class="${m === mins ? "on" : ""}">${m}m</button>`).join("")}</div>
+      <button class="primary" data-esc="accept">On my way · ${mins} min</button>
+      <button class="secondary" data-esc="decline">I can't go</button>`;
+  } else if (e && e.status === "accepted" && e.responder === me) {
+    html += `<h2>You're going to ${amma}${etaText(e)}</h2>
+      <p>She hears every minute that you're coming.</p>
+      ${e.still_on_floor ? `<p class="floor">Her watch says she's still on the floor.</p>` : ""}
+      <button class="primary" data-esc="arrived">I've reached her</button>`;
+  } else if (e && e.status === "accepted") {
+    html += `<h2>${esc(e.responder)} is going${etaText(e)}</h2><p>You don't need to do anything.</p>`;
+  } else if (e) {
+    html += `<h2>Getting help to ${amma}</h2><p>Now asking: ${esc(e.current_contact || "…")}</p>`;
+  } else {
+    html += `<h2>${amma}'s watch noticed a fall</h2><p>It's asking her how she is.</p>`;
+  }
+  html += voteGrid(f.votes);
+  if (f.flags && f.flags.length) html += `<div class="flags">Concern: ${f.flags.map(esc).join(", ")}</div>`;
+  html += `<div class="err" id="err"></div></div>`;
+  $app.innerHTML = html;
+
+  $app.querySelectorAll("[data-min]").forEach(b => b.onclick = () => { mins = +b.dataset.min; render(live); });
+  $app.querySelectorAll("[data-peela]").forEach(b => b.onclick = () => act(() => call("POST", `/alerts/${f.id}/peela`, { answer: b.dataset.peela })));
+  $app.querySelectorAll("[data-esc]").forEach(b => b.onclick = () => act(() => call("POST", `/escalations/${e.id}/reply`,
+    b.dataset.esc === "accept" ? { decision: "accept", eta_min: mins } : { decision: b.dataset.esc })));
+}
+
+async function act(fn) {
+  if (busy) return; busy = true;
+  try { await fn(); await tick(); }
+  catch (err) { const el = document.getElementById("err"); if (el) el.textContent = err.message; }
+  finally { busy = false; }
+}
+
+let last = "";
+async function tick() {
+  if (!token) return;  // the join form stays put while she types
+  try {
+    const live = await call("GET", "/live");
+    const key = JSON.stringify(live);
+    if (key !== last) { last = key; render(live); }
+  } catch (_) { /* keep the last screen; try again next tick */ }
+}
+
+render(null);
+tick();
+setInterval(() => { if (!busy) tick(); }, 2000);
+</script>
+</body>
+</html>

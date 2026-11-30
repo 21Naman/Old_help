@@ -1,6 +1,6 @@
 """Speech-to-text entry point: Wispr Flow, then Groq Whisper (see voice.transcribe).
 
-Amma speaks Hindi, Indian English, or a mix of the two in one sentence; the provider detects
+Aunty speaks Hindi, Indian English, or a mix of the two in one sentence; the provider detects
 which, with her profile language as the tiebreaker, so she never has to choose a language first.
 
 There is no silent fallback to made-up text: if both providers fail the API returns

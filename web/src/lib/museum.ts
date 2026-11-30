@@ -61,7 +61,7 @@ export const LORE_STONES: LoreStone[] = [
     points: [
       "A camera in the hall answers the family's question by taking something from the parent. She stops being a person in her home and starts being a subject on a screen.",
       "Silence answers nothing. It leaves four people guessing and one person alone.",
-      "Suraksha sits in the gap. It learns what an ordinary morning looks like, it speaks to Amma first, and only then does it go looking for the person who can actually turn up.",
+      "Suraksha sits in the gap. It learns what an ordinary morning looks like, it speaks to Aunty first, and only then does it go looking for the person who can actually turn up.",
     ],
     close: "Most days, Suraksha says nothing at all.",
   },
@@ -73,10 +73,10 @@ export const LORE_STONES: LoreStone[] = [
     title: "Who it is for",
     lead: "One household, four people, and a disagreement none of them can solve alone.",
     points: [
-      "Amma, 72, Bengaluru. Speaks Hindi. Lives on her own and intends to keep it that way. She decides what her children are told — out loud, and Suraksha writes it into a rule it cannot argue with.",
+      "Aunty, 72, Bengaluru. Speaks Hindi. Lives on her own and intends to keep it that way. She decides what her children are told — out loud, and Suraksha writes it into a rule it cannot argue with.",
       "Rahul, in Pune. Far enough away that a phone call is all he has.",
       "Priya, in Bengaluru. Close enough to arrive, which makes her the one the workflow asks second.",
-      "Sunita, next door. The fastest help there is, and the one Suraksha may not wake unless Amma has allowed it.",
+      "Sunita, next door. The fastest help there is, and the one Suraksha may not wake unless Aunty has allowed it.",
     ],
     close: "The demo family is seeded, not invented for the pitch.",
   },
@@ -276,7 +276,7 @@ export const BOOK_PAGES: BookPage[] = [
     id: "asks",
     numeral: "II",
     title: "She Is Asked First",
-    lead: "Before one relative is told anything, the stone speaks to Amma in her own language and waits. She has two minutes to say she is fine.",
+    lead: "Before one relative is told anything, the stone speaks to Aunty in her own language and waits. She has two minutes to say she is fine.",
     body: "Her reply is transcribed, and a model reads it for meaning rather than keywords — “I just sat down” is an answer. If she is well, the investigation closes where it stands and the family is never told.",
     plate: [
       { icon: "polly.svg", label: "Amazon Polly", detail: "on_possible_fall()" },
@@ -303,7 +303,7 @@ export const BOOK_PAGES: BookPage[] = [
     numeral: "IV",
     title: "Finding Someone",
     lead: "One person is asked at a time, and the workflow waits on a real task token — not a poll, not a timer that quietly gives up.",
-    body: "A push lands on Rahul’s phone with answer buttons. His window passes; Priya accepts from the notification itself, and she is nine minutes away. Only then would Suraksha ask Amma about the neighbour, and only if Amma’s own rule allows it.",
+    body: "A push lands on Rahul’s phone with answer buttons. His window passes; Priya accepts from the notification itself, and she is nine minutes away. Only then would Suraksha ask Aunty about the neighbour, and only if Aunty’s own rule allows it.",
     plate: [
       { icon: "stepfunctions.svg", label: "AWS Step Functions", detail: "waitForTaskToken" },
       { icon: null, label: "Web Push", detail: "ask_contact(Rahul)" },

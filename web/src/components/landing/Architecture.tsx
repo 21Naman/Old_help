@@ -3,7 +3,7 @@ import { Reveal } from "@/components/Reveal";
 const PHASES = [
   { id: "normal", label: "Normal day", tone: "ok" },
   { id: "dev", label: "Deviation", tone: "warn" },
-  { id: "ask", label: "Ask Amma", tone: "calm" },
+  { id: "ask", label: "Ask Aunty", tone: "calm" },
   { id: "coord", label: "Coordinate", tone: "warn" },
   { id: "close", label: "Close the loop", tone: "ok" },
 ] as const;
@@ -24,7 +24,7 @@ const LAYERS = [
   {
     name: "Companion Agent",
     detail: "Hindi + English voice · Wispr Flow speech-to-text · Edge neural TTS",
-    role: "The only agent Amma perceives",
+    role: "The only agent Aunty perceives",
   },
   {
     name: "Routine Model Agent",
@@ -43,7 +43,7 @@ const LAYERS = [
   },
   {
     name: "Family Coordination Agent",
-    detail: "Rahul → Priya → Sunita aunty · timed asks + Web Push",
+    detail: "Rahul → Priya → Sunita ji · timed asks + Web Push",
     role: "The right person, calmly",
   },
 ];
@@ -62,7 +62,7 @@ export function Architecture() {
               <p className="mt-6 max-w-[42ch] text-[1rem] font-normal leading-[1.6] text-ink-soft">
                 Companion, Routine Model, Watch Signal, Investigation, and Family
                 Coordination run on Strands with Groq and Gemini, served from Render. Every tool call passes a Cedar
-                consent check Amma sets by voice, and every decision is logged for her to read.
+                consent check Aunty sets by voice, and every decision is logged for her to read.
                 Family never gets a ping unless the orchestrator decides Tier 2.
               </p>
             </Reveal>

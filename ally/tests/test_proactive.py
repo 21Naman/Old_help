@@ -70,4 +70,4 @@ def test_confirmation_templates():
     )
     assert en == "Okay — I'll remind you to take your BP tablet 30 minutes after you wake up every day."
     hi = reminders.confirmation(reminders.ReminderSpec(text="दवा लेना", kind="time", time_hhmm="21:00"), "hi-IN")
-    assert "21:00" in hi and "दवा लेना" in hi
+    assert "रात 9 बजे" in hi and "दवा लेना" in hi

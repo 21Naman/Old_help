@@ -145,7 +145,7 @@ export const ArrowRight = (p: IconProps) => (
   </Glyph>
 );
 
-/** Amma's own view of what was shared. */
+/** Aunty's own view of what was shared. */
 export const Eye = (p: IconProps) => (
   <Glyph {...p}>
     <path d="M2.8 12S6.4 5.9 12 5.9 21.2 12 21.2 12 17.6 18.1 12 18.1 2.8 12 2.8 12Z" />
@@ -226,4 +226,7 @@ export const MESSAGE_ICONS = {
   escalation_ask: Alert,
   escalation_update: People,
   all_clear: Heart,
+  stay: Heart,
+  peela_said: Heart,
+  peela_call: Ask,
 } as const;

@@ -60,7 +60,11 @@ export type WavRecorder = {
   stop: () => Promise<{ audio_base64: string; mime_type: string }>;
 };
 
-export async function startWavRecorder(): Promise<WavRecorder> {
+const QUIET_AFTER_SPEECH_MS = 1500;
+const NOTHING_SAID_MS = 7000;
+
+/** `onSilence` fires once: after she has spoken and gone quiet, or if nothing is said at all. */
+export async function startWavRecorder(onSilence?: () => void): Promise<WavRecorder> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
@@ -68,8 +72,24 @@ export async function startWavRecorder(): Promise<WavRecorder> {
   const source = ctx.createMediaStreamSource(stream);
   const processor = ctx.createScriptProcessor(4096, 1, 1);
   const chunks: Float32Array[] = [];
+  let floor = 0.004; // room noise, learned while she is not speaking
+  let spokenAt = 0;
+  let fired = false;
+  const startedAt = Date.now();
   processor.onaudioprocess = (event) => {
-    chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+    const input = event.inputBuffer.getChannelData(0);
+    chunks.push(new Float32Array(input));
+    let sum = 0;
+    for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+    const level = Math.sqrt(sum / input.length);
+    const now = Date.now();
+    if (level > Math.max(0.012, floor * 3)) spokenAt = now;
+    else floor = floor * 0.9 + level * 0.1;
+    const done = spokenAt ? now - spokenAt > QUIET_AFTER_SPEECH_MS : now - startedAt > NOTHING_SAID_MS;
+    if (done && !fired) {
+      fired = true;
+      onSilence?.();
+    }
   };
   source.connect(processor);
   const mute = ctx.createGain();

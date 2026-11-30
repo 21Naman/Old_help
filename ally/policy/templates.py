@@ -9,7 +9,7 @@ import cedarpy
 from core.ids import safe_entity_id
 
 RuleTopic = Literal["routine", "mood", "health", "location", "all"]
-# Safety is deliberately not forbiddable: the consent screen tells Amma that if she may be in
+# Safety is deliberately not forbiddable: the consent screen tells Aunty that if she may be in
 # danger, Ally will always tell her children.
 FORBIDDABLE = ("routine", "mood", "health", "location")
 

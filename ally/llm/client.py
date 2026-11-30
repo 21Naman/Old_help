@@ -42,6 +42,15 @@ def finish_instruction(model: type[BaseModel]) -> str:
     return f"\n\nWhen you are done, finish by calling the {model.__name__} tool exactly once."
 
 
+_BREAK_AFTER, _BREAK_FOR_S = 3, 60
+_failures: dict[str, tuple[int, float]] = {}  # model -> (failures in a row, when the last one was)
+
+
+def _resting(model_id: str) -> bool:
+    count, last = _failures.get(model_id, (0, 0.0))
+    return count >= _BREAK_AFTER and time.monotonic() - last < _BREAK_FOR_S
+
+
 async def structured(
     task: str,
     system: str,
@@ -53,6 +62,7 @@ async def structured(
     invocation_state: dict[str, Any] | None = None,
     max_turns: int = 4,
     temperature: float = 0.2,
+    history: Sequence[dict[str, Any]] = (),
 ) -> T:
     """Run a fresh agent (agents are not safe to share across concurrent requests)."""
 
@@ -63,6 +73,7 @@ async def structured(
             tools=list(tools),
             hooks=list(hooks),
             callback_handler=None,
+            messages=[dict(m) for m in history] or None,
         )
         result = await agent.invoke_async(
             prompt,
@@ -78,19 +89,27 @@ async def structured(
 
     started = time.perf_counter()
     primary = llm_model_for(task)
+    if LLM_FALLBACK_MODEL and LLM_FALLBACK_MODEL != primary and _resting(primary):
+        try:
+            return await run(LLM_FALLBACK_MODEL)
+        except Exception as exc:  # the rested primary is still worth one try before giving up
+            _record(task, started, ok=False, error=exc, model=LLM_FALLBACK_MODEL)
     try:
-        return await run(primary)
+        result = await run(primary)
+        _failures.pop(primary, None)
+        return result
     except Exception as exc:  # providers raise their own error types; any failure may be provider-shaped
         _record(task, started, ok=False, error=exc, model=primary)
+        _failures[primary] = (_failures.get(primary, (0, 0.0))[0] + 1, time.monotonic())
         if not LLM_FALLBACK_MODEL or LLM_FALLBACK_MODEL == primary:
-            raise LLMError("Ally is having trouble thinking right now.", detail=f"{task}: {exc!r}") from exc
+            raise LLMError("Suraksha is having trouble thinking right now.", detail=f"{task}: {exc!r}") from exc
         log("llm_failover", task=task, frm=primary, to=LLM_FALLBACK_MODEL, error=str(exc))
         metric("LLMFailover", 1, "Count", Task=task)
     try:
         return await run(LLM_FALLBACK_MODEL)
     except Exception as exc:
         _record(task, started, ok=False, error=exc, model=LLM_FALLBACK_MODEL)
-        raise LLMError("Ally is having trouble thinking right now.", detail=f"{task}: {exc!r}") from exc
+        raise LLMError("Suraksha is having trouble thinking right now.", detail=f"{task}: {exc!r}") from exc
 
 
 def _usage(result: Any) -> dict[str, Any]:

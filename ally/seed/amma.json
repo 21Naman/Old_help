@@ -1,8 +1,12 @@
 {
   "parent_id": "amma",
   "profile": {
-    "name": "Amma",
+    "name": "Aunty",
     "full_name": "Kamala Sharma",
+    "address": "143 Baker Street",
+    "step_goal": 3000,
+    "usual_sleep": "21:30",
+    "medicines": [{"name": "BP tablet", "when": "After breakfast"}, {"name": "Sugar tablet (Metformin)", "when": "Before dinner"}, {"name": "Calcium and Vitamin D", "when": "After dinner"}],
     "language": "hi-IN",
     "timezone": "Asia/Kolkata",
     "city": "Bengaluru",
@@ -18,7 +22,7 @@
         "avg_words_per_min": 105
       }
     },
-    "name_hi": "अम्मा"
+    "name_hi": "आंटी"
   },
   "members": [
     {
@@ -28,6 +32,7 @@
       "role": "child",
       "order": 1,
       "city": "Pune",
+      "busy": [["09:30", "13:00"], ["14:00", "18:30"]],
       "name_hi": "राहुल"
     },
     {
@@ -37,16 +42,17 @@
       "role": "child",
       "order": 2,
       "city": "Bengaluru",
+      "busy": [["10:00", "17:00"], ["19:00", "20:00"]],
       "name_hi": "प्रिया"
     },
     {
       "id": "sunita",
-      "name": "Sunita aunty",
+      "name": "Sunita ji",
       "relation": "neighbour",
       "role": "neighbour",
       "order": 3,
       "city": "Bengaluru",
-      "name_hi": "सुनीता आंटी"
+      "name_hi": "सुनीता जी"
     }
   ],
   "history_template": [
@@ -97,7 +103,7 @@
       "checkin": "08:09",
       "mood": "calm",
       "reminders_done": 2,
-      "notes": "Sunday chai with Sunita aunty"
+      "notes": "Sunday chai with Sunita ji"
     },
     {
       "wake": "06:45",

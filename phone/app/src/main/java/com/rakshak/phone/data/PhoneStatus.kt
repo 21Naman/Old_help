@@ -20,6 +20,14 @@ object PhoneStatus {
     private val _lastEvent = MutableStateFlow<SentEvent?>(null)
     val lastEvent: StateFlow<SentEvent?> = _lastEvent.asStateFlow()
 
+    private val _steps = MutableStateFlow<Int?>(null)
+    /** Today's steps as last read from the sensor; null until it has reported. */
+    val steps: StateFlow<Int?> = _steps.asStateFlow()
+
+    fun setSteps(count: Int?) {
+        _steps.value = count
+    }
+
     @Volatile
     private var loaded = false
 

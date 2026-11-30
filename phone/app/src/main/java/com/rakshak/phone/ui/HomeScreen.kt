@@ -24,6 +24,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -46,6 +47,14 @@ import com.rakshak.phone.data.SentEvent
 import kotlinx.coroutines.launch
 import java.util.Date
 
+// English while developing. Set to true for Hindi.
+private const val HINDI = false
+
+private fun t(en: String, hi: String) = if (HINDI) hi else en
+
+// Same goal as the server's default (ally/proactive/home.py).
+private const val STEP_GOAL = 3000
+
 @Composable
 fun HomeScreen(
     webUrl: String,
@@ -64,7 +73,7 @@ fun HomeScreen(
         scope.launch {
             val ok = PhoneStatus.send(context, kind)
             sending = null
-            val msg = if (ok) sentText else "Could not reach Suraksha. Check the internet and try again."
+            val msg = if (ok) sentText else t("Could not send. Check the internet and press again.", "नहीं भेज पाई। इंटरनेट देखकर फिर दबाइए।")
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
     }
@@ -91,17 +100,19 @@ fun HomeScreen(
 
         StatusCard(running = running, lastEvent = lastEvent, onStartProtection = onStartProtection)
 
+        StepsCard()
+
         Button(
-            onClick = { send("im_okay", "Sent: you're okay") },
+            onClick = { send("im_okay", t("Sent: you're okay", "भेज दिया: आप ठीक हैं")) },
             enabled = sending == null,
             modifier = Modifier.fillMaxWidth().height(140.dp),
             shape = MaterialTheme.shapes.extraLarge,
         ) {
-            Text(if (sending == "im_okay") "Sending…" else "I'm okay", fontSize = 36.sp, fontWeight = FontWeight.Bold)
+            Text(if (sending == "im_okay") t("Sending…", "भेज रही हूँ…") else t("I'm okay", "मैं ठीक हूँ"), fontSize = 36.sp, fontWeight = FontWeight.Bold)
         }
 
         Button(
-            onClick = { send("fall", "Help is on the way. Suraksha has been told.") },
+            onClick = { send("help", t("Asking your family for help.", "घरवालों को बुला रही हूँ।")) },
             enabled = sending == null,
             modifier = Modifier.fillMaxWidth().height(96.dp),
             shape = MaterialTheme.shapes.extraLarge,
@@ -110,7 +121,7 @@ fun HomeScreen(
                 contentColor = MaterialTheme.colorScheme.onError,
             ),
         ) {
-            Text(if (sending == "fall") "Sending…" else "Help", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text(if (sending == "help") t("Sending…", "भेज रही हूँ…") else t("I need help", "मदद चाहिए"), fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
 
         OutlinedButton(
@@ -118,10 +129,29 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth().height(72.dp),
             shape = MaterialTheme.shapes.extraLarge,
         ) {
-            Text("Talk to Suraksha", fontSize = 22.sp)
+            Text(t("Talk", "बात करें"), fontSize = 26.sp)
         }
 
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun StepsCard() {
+    val steps by PhoneStatus.steps.collectAsStateWithLifecycle()
+    val count = steps ?: 0
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                t("Steps today: $count of $STEP_GOAL", "आज के कदम: $count / $STEP_GOAL"),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            LinearProgressIndicator(
+                progress = { (count.toFloat() / STEP_GOAL).coerceAtMost(1f) },
+                modifier = Modifier.fillMaxWidth().height(12.dp),
+            )
+            if (count >= STEP_GOAL) Text(t("Today's goal is done.", "आज का लक्ष्य पूरा हुआ।"), fontSize = 18.sp)
+        }
     }
 }
 
@@ -131,20 +161,12 @@ private fun StatusCard(running: Boolean, lastEvent: SentEvent?, onStartProtectio
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                if (running) "Protection is on" else "Protection is off",
+                if (running) t("Protection is on", "सुरक्षा चालू है") else t("Protection is off", "सुरक्षा बंद है"),
                 style = MaterialTheme.typography.titleLarge,
                 color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
-            Text(
-                lastEvent?.let { e ->
-                    val time = DateFormat.getTimeFormat(context).format(Date(e.atMillis))
-                    val outcome = if (e.delivered) "sent" else "not delivered"
-                    "Last: ${labelFor(e.kind)} at $time, $outcome"
-                } ?: "Nothing sent yet",
-                style = MaterialTheme.typography.bodyLarge,
-            )
             if (!running) {
-                TextButton(onClick = onStartProtection) { Text("Turn on", fontSize = 18.sp) }
+                TextButton(onClick = onStartProtection) { Text(t("Turn on", "चालू करें"), fontSize = 18.sp) }
             }
         }
     }
@@ -167,7 +189,8 @@ private fun openParentPage(context: Context, webUrl: String) {
 
 private fun labelFor(kind: String): String = when (kind) {
     "wake" -> "good morning"
-    "fall" -> "help alert"
+    "help" -> "help alert"
+    "fall" -> "fall alert"
     "im_okay" -> "I'm okay"
     "activity" -> "steps"
     else -> kind

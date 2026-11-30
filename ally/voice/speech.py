@@ -12,6 +12,9 @@ from config import TTS_VOICE_EN, TTS_VOICE_HI
 
 async def synthesize(text: str, language: str) -> dict[str, Any]:
     language = language if language in ("hi-IN", "en-IN") else "en-IN"
+    # An English voice skips Devanagari entirely ("Reminder: डोलो लेना" came out as just "Reminder").
+    if any("\u0900" <= c <= "\u097f" for c in text):
+        language = "hi-IN"
     voice = TTS_VOICE_HI if language == "hi-IN" else TTS_VOICE_EN
     audio = bytearray()
     async for chunk in edge_tts.Communicate(text[:1500], voice).stream():

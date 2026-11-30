@@ -25,12 +25,11 @@ function BootScreen() {
 }
 
 /**
- * Signs the viewer in with a username and password (family phones, Amma's tablet). With
+ * Signs the viewer in with a username and password (family phones, Aunty's tablet). With
  * NEXT_PUBLIC_AUTH unset (local dev) it shows a small identity switcher instead.
  */
 export function AuthGate({ children }: { children: (viewer: Viewer, signOut?: () => void) => ReactNode }) {
-  if (!authEnabled()) return <DevGate>{children}</DevGate>;
-  return <JwtGate>{children}</JwtGate>;
+  return <div className="app-skin">{authEnabled() ? <JwtGate>{children}</JwtGate> : <DevGate>{children}</DevGate>}</div>;
 }
 
 function JwtGate({ children }: { children: (viewer: Viewer, signOut?: () => void) => ReactNode }) {
@@ -136,27 +135,33 @@ function ViewerLoader({
 
 function DevGate({ children }: { children: (viewer: Viewer) => ReactNode }) {
   const [member, setMember] = useState<string | null>(null);
-  useEffect(() => setMember(devMember()), []);
+  useEffect(() => {
+    const stored = devMember();
+    setMember(stored === "priya" || stored === "rahul" ? "family" : stored);
+  }, []);
   if (!member) return <BootScreen />;
   const viewer: Viewer = { memberId: member, isParent: member === "parent", groups: [member === "parent" ? "parent" : "family"] };
   return (
     <>
-      <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-line bg-card/90 px-3.5 py-2 text-xs text-ink-soft shadow-[0_8px_24px_-14px_oklch(0.26_0.032_42/0.5)] backdrop-blur">
-        <span className="eyebrow-sm text-ink-faint">viewing as</span>
+      <header className="app-bar">
+        <span className="flex items-center gap-2 font-bold text-ink">
+          <span className="app-mark" aria-hidden>S</span>
+          Suraksha
+        </span>
         <select
-          className="cursor-pointer bg-transparent font-semibold text-ink outline-none"
+          aria-label="Demo: viewing as"
+          className="cursor-pointer rounded-lg border-2 border-ink bg-card px-2 py-1 text-xs font-bold text-ink"
           value={member}
           onChange={(e) => {
             setDevMember(e.target.value);
             window.location.reload();
           }}
         >
-          <option value="parent">Amma (tablet)</option>
-          <option value="rahul">Rahul</option>
-          <option value="priya">Priya</option>
-          <option value="sunita">Sunita aunty</option>
+          <option value="parent">Aunty</option>
+          <option value="family">Family (Priya / Rahul)</option>
+          <option value="sunita">Neighbour (Sunita ji)</option>
         </select>
-      </div>
+      </header>
       {children(viewer)}
     </>
   );

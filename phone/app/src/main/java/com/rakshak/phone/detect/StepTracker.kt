@@ -13,7 +13,7 @@ import java.time.LocalDate
  * A per-day baseline is persisted so the count survives service restarts and reboots.
  * Requires ACTIVITY_RECOGNITION (API 29+).
  */
-class StepTracker(context: Context) : SensorEventListener {
+class StepTracker(context: Context, private val onSteps: (Int) -> Unit = {}) : SensorEventListener {
 
     private val sensorManager =
         context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -49,6 +49,7 @@ class StepTracker(context: Context) : SensorEventListener {
     override fun onSensorChanged(event: SensorEvent?) {
         val value = event?.values?.firstOrNull()?.toLong() ?: return
         record(value)
+        stepsToday()?.let(onSteps)
     }
 
     @Synchronized

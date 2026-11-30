@@ -65,6 +65,14 @@ def create(parent_id: str, spec: ReminderSpec, *, created_by: str) -> dict[str, 
     return reminder
 
 
+def spoken_time_hi(hhmm: str) -> str:
+    """"21:00" -> "रात 9 बजे", the way people say it."""
+    hour, minute = (int(x) for x in hhmm.split(":"))
+    part = "सुबह" if 4 <= hour < 12 else "दोपहर" if 12 <= hour < 16 else "शाम" if 16 <= hour < 20 else "रात"
+    h12 = hour % 12 or 12
+    return f"{part} {h12} बजे" if not minute else f"{part} {h12}:{minute:02d} बजे"
+
+
 def confirmation(spec: ReminderSpec, language: str) -> str:
     """Template confirmation — no second model call."""
     hi = language == "hi-IN"
@@ -75,7 +83,7 @@ def confirmation(spec: ReminderSpec, language: str) -> str:
     else:
         t = datetime.strptime(spec.time_hhmm or "09:00", "%H:%M")
         when_en = t.strftime("%I:%M %p").lstrip("0")
-        when_hi = f"{spec.time_hhmm} बजे"
+        when_hi = spoken_time_hi(spec.time_hhmm or "09:00")
         if spec.date == "tomorrow":
             when_en, when_hi = f"tomorrow at {when_en}", f"कल {when_hi}"
         else:
@@ -83,7 +91,7 @@ def confirmation(spec: ReminderSpec, language: str) -> str:
     daily_en = " every day" if spec.recurrence == "daily" else ""
     daily_hi = " रोज़" if spec.recurrence == "daily" else ""
     if hi:
-        return f"ठीक है — मैं{daily_hi} {when_hi} आपको याद दिलाऊँगी: {spec.text}।"
+        return f"ठीक है आंटी,{daily_hi} {when_hi} याद दिला दूँगी: {spec.text}।"
     return f"Okay — I'll remind you to {spec.text} {when_en}{daily_en}."
 
 
@@ -128,8 +136,27 @@ async def fire_due(now: datetime) -> int:
 
 
 def _reminder_text(text: str, language: str) -> str:
-    return f"याद दिलाना: {text}" if language == "hi-IN" else f"Reminder: {text}"
+    """The whole sentence in one language, that of the task itself, so it can be read out whole."""
+    task = text.strip().rstrip("।.!")
+    if language == "hi-IN" or any("\u0900" <= c <= "\u097f" for c in task):
+        return f"आंटी, याद दिला रही हूँ: {task}। अभी कर लीजिए।"
+    return f"Aunty, it is time. Please {task[0].lower() + task[1:]} now." if task.lower().startswith(("take ", "drink ", "eat ", "call ", "lock ", "check ")) else f"Aunty, it is time for: {task}."
 
 
 def mark_done(parent_id: str, reminder_id: str) -> None:
     get_repo().increment_day(parent_id, clock.local_date(), "reminders_done")
+
+
+def confirm_taken(parent_id: str) -> str | None:
+    """She says she has done it: mark today's newest unconfirmed reminder. Returns its words."""
+    repo = get_repo()
+    midnight = clock.iso(clock.at_local(clock.local_date(), "00:00"))
+    for msg in repo.messages_since(parent_id, midnight, kind="reminder"):  # newest first
+        if msg.get("status") == "acknowledged":
+            continue
+        reminder_id = str((msg.get("data") or {}).get("reminder_id"))
+        channel.acknowledge(parent_id, msg["id"])
+        mark_done(parent_id, reminder_id)
+        found = next((r for r in repo.list_reminders(parent_id, status=None) if r["id"] == reminder_id), None)
+        return (found or {}).get("text") or msg["body"]
+    return None

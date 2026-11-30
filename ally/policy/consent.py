@@ -130,13 +130,13 @@ def authorize(
         elif policy_ids:
             reason = "; ".join(descriptions.get(p, p) for p in policy_ids)
         elif errors:
-            reason = "Consent check failed, so Ally did not share."
+            reason = "Consent check failed, so Suraksha did not share."
         else:
-            reason = "No rule allows this, so Ally did not share."
+            reason = "No rule allows this, so Suraksha did not share."
     except Exception as exc:  # fail closed, but record why
         allowed = False
         errors = [repr(exc)]
-        reason = "Consent check failed, so Ally did not share."
+        reason = "Consent check failed, so Suraksha did not share."
 
     if not audit or (audit_dedupe_key and not get_repo().claim_dedupe(parent_id, f"audit#{audit_dedupe_key}")):
         return Decision(allowed, policy_ids, reason, None, None, errors)

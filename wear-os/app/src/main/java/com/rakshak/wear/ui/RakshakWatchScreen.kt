@@ -1,6 +1,9 @@
 package com.rakshak.wear.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,157 +11,110 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
-import com.rakshak.wear.WatchMode
 import com.rakshak.wear.WatchUiState
 
+/**
+ * A mic and Help, with one line saying what is happening. While an alert is on, the mic gives way to
+ * "I'm okay" so she can stop it. Long press on the name runs a test fall.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RakshakWatchScreen(
     state: WatchUiState,
-    onCheckIn: () -> Unit,
-    onStartMic: () -> Unit,
-    onStopMic: () -> Unit,
-    onSimulateFall: () -> Unit,
-    onImOkay: () -> Unit = {},
+    onHelp: () -> Unit,
+    onImOkay: () -> Unit,
+    onTestFall: () -> Unit,
+    onMic: () -> Unit,
 ) {
-    val sos = state.mode == WatchMode.SOS
-    val canStartCheckIn =
-        !sos && state.connected && (state.phase == "idle" || state.phase == "complete")
-    val checkInActive = state.conversationLive
-
+    val status = state.status.ifBlank {
+        when (state.connected) {
+            null -> "Connecting…"
+            true -> "Watching out for you"
+            false -> "Not connected"
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (sos) Color(0xFF1A0A0A) else Color(0xFF0A111A))
-            .padding(12.dp),
+            .background(if (state.alert) Color(0xFF3A1410) else Color(0xFF1F2622))
+            .padding(horizontal = 28.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = if (sos) "SOS" else "ALLY",
-            style = MaterialTheme.typography.title3,
-            color = if (sos) Color(0xFFF87171) else Color(0xFF5EEAD4),
-            textAlign = TextAlign.Center,
+            text = "Suraksha",
+            style = MaterialTheme.typography.caption1,
+            color = Color(0xFFCFD9D4),
+            modifier = Modifier.combinedClickable(onClick = {}, onLongClick = onTestFall).padding(horizontal = 12.dp),
         )
         Text(
-            text = state.statusMessage,
-            style = MaterialTheme.typography.caption2,
-            color = when {
-                sos -> Color(0xFFFECACA)
-                canStartCheckIn -> Color(0xFF34D399)
-                else -> Color(0xFF9BB3D0)
-            },
+            text = state.said.ifBlank { status },
+            style = MaterialTheme.typography.caption1,
+            color = if (state.connected == false && !state.alert) Color(0xFFE5B567) else Color.White,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+            maxLines = if (state.alert) 3 else 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
         )
-        if (canStartCheckIn) {
-            Text(
-                text = if (state.fallArmed) "Companion · first movement on" else "Companion",
-                style = MaterialTheme.typography.caption3,
-                color = Color(0xFF6B849E),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        } else if (state.measuringVitals || !state.vitalsLine.isNullOrBlank()) {
-            Text(
-                text = when {
-                    state.measuringVitals -> "Stay still · snug fit"
-                    state.vitalsLine == "Vitals unavailable" -> "Sensors unavailable"
-                    else -> state.vitalsLine.orEmpty()
-                },
-                style = MaterialTheme.typography.caption3,
-                color = Color(0xFF94A3B8),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 8.dp),
-                maxLines = 2,
-            )
+        if (state.alert && state.recording) {
+            Text("Listening…", style = MaterialTheme.typography.caption2, color = Color(0xFFE5B567))
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        if (state.alert) {
+            Big("I'm okay", Color(0xFF3A684F), onImOkay)
         } else {
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-
-        if (!sos) {
-            Button(
-                onClick = onCheckIn,
-                enabled = canStartCheckIn,
-                colors = ButtonDefaults.buttonColors(
-                    backgroundColor = Color(0xFF0D9488),
-                    contentColor = Color.White,
-                    disabledBackgroundColor = Color(0xFF1F2D3F),
-                    disabledContentColor = Color(0xFF6B849E),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (state.phase == "complete") "Again" else "Talk")
-            }
-
+            MicButton(listening = state.recording, small = state.said.isNotBlank(), onClick = onMic)
             Spacer(modifier = Modifier.height(6.dp))
-            Button(
-                onClick = onImOkay,
-                enabled = canStartCheckIn,
-                colors = ButtonDefaults.buttonColors(
-                    backgroundColor = Color(0xFF14532D),
-                    contentColor = Color.White,
-                    disabledBackgroundColor = Color(0xFF1F2D3F),
-                    disabledContentColor = Color(0xFF6B849E),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("I'm okay")
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
+            Big("Help", Color(0xFFA23F34), onHelp)
         }
+    }
+}
 
-        Button(
-            onClick = { if (state.recording) onStopMic() else onStartMic() },
-            colors = ButtonDefaults.buttonColors(
-                backgroundColor = if (state.recording) Color(0xFFF59E0B) else Color(0xFF1F2D3F),
-                contentColor = Color.White,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-            enabled = checkInActive,
-        ) {
-            Text(
-                when {
-                    state.recording -> "Send now"
-                    checkInActive -> "Talk now"
-                    else -> "Talk"
-                }
-            )
+/** A round mic, drawn here so no icon library is needed. Amber while it is listening. */
+@Composable
+private fun MicButton(listening: Boolean, small: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(backgroundColor = if (listening) Color(0xFFB7791F) else Color(0xFF3A684F)),
+        modifier = Modifier.size(if (small) 52.dp else 68.dp).semantics { contentDescription = if (listening) "Send" else "Speak" },
+    ) {
+        Canvas(Modifier.size(if (small) 28.dp else 34.dp)) {
+            val w = size.width
+            val line = Stroke(width = w * 0.09f, cap = StrokeCap.Round)
+            drawRoundRect(Color.White, Offset(w * 0.34f, w * 0.04f), Size(w * 0.32f, w * 0.54f), CornerRadius(w * 0.16f))
+            drawArc(Color.White, 0f, 180f, false, Offset(w * 0.2f, w * 0.14f), Size(w * 0.6f, w * 0.6f), style = line)
+            drawLine(Color.White, Offset(w * 0.5f, w * 0.74f), Offset(w * 0.5f, w * 0.94f), line.width, StrokeCap.Round)
+            drawLine(Color.White, Offset(w * 0.34f, w * 0.94f), Offset(w * 0.66f, w * 0.94f), line.width, StrokeCap.Round)
         }
+    }
+}
 
-        if (canStartCheckIn) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Button(
-                onClick = onSimulateFall,
-                colors = ButtonDefaults.buttonColors(
-                    backgroundColor = Color(0xFF1F2D3F),
-                    contentColor = Color(0xFF9BB3D0),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Last resort")
-            }
-        }
-
-        if (state.lastAiText.isNotBlank()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = state.lastAiText,
-                style = MaterialTheme.typography.caption3,
-                color = Color(0xFFE6EDF7),
-                textAlign = TextAlign.Center,
-                maxLines = 3,
-            )
-        }
+@Composable
+private fun Big(label: String, color: Color, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(backgroundColor = color, contentColor = Color.White),
+        modifier = Modifier.fillMaxWidth().height(46.dp),
+    ) {
+        Text(label)
     }
 }

@@ -14,7 +14,7 @@ export function Footer() {
             </p>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
               <Link href="/parent" className="btn btn-primary">
-              Talk to Amma
+              Talk to Aunty
                 <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                   <path
                     strokeLinecap="round"

@@ -44,6 +44,11 @@ def hhmm(dt: datetime) -> str:
     return dt.astimezone(ZONE).strftime("%H:%M")
 
 
+def local_times(row: dict) -> dict:
+    """Stored UTC timestamps as her local clock time, so a model never has to convert them."""
+    return {k: hhmm(parse_iso(v)) if k.endswith("_at") and v else v for k, v in row.items()}
+
+
 def epoch(dt: datetime) -> int:
     return int(dt.timestamp())
 

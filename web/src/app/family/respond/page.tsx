@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { AuthGate } from "@/components/AuthGate";
+import { MinutesPicker } from "@/components/fall/MinutesPicker";
 import { ShieldGlyph } from "@/components/landing/BrandMark";
 import { Alert, ArrowRight, Check, Clock, Cross, Heart, Lock, People } from "@/components/ui/Icon";
 import { AppHeader, AppShell, Banner, PillLink } from "@/components/ui/Shell";
@@ -33,13 +34,14 @@ function Respond({ escId, viewer }: { escId: string; viewer: Viewer }) {
   const [note, setNote] = useState<HandoffNote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mins, setMins] = useState(15);
 
   const load = useCallback(async () => {
     if (!escId) {
       setError("This link is missing which alert it is for.");
       return;
     }
-    // The handoff is loaded beside the rest: if Amma's rules leave nothing to show, the page
+    // The handoff is loaded beside the rest: if Aunty's rules leave nothing to show, the page
     // still works and simply has no card.
     const [e, s, h] = await Promise.allSettled([
       api<Escalation>(`/suraksha/escalations/${encodeURIComponent(escId)}`),
@@ -66,7 +68,10 @@ function Respond({ escId, viewer }: { escId: string; viewer: Viewer }) {
     setBusy(true);
     setError(null);
     try {
-      await api(`/suraksha/escalations/${encodeURIComponent(escId)}/reply`, { method: "POST", json: { decision } });
+      await api(`/suraksha/escalations/${encodeURIComponent(escId)}/reply`, {
+        method: "POST",
+        json: decision === "accept" ? { decision, eta_min: mins } : { decision },
+      });
       navigator.vibrate?.([40, 30, 80]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not send.");
@@ -76,8 +81,15 @@ function Respond({ escId, viewer }: { escId: string; viewer: Viewer }) {
     }
   };
 
-  const name = state?.parent_name ?? "Amma";
-  const askingMe = esc?.current_contact === viewer.memberId && esc?.status === "asking";
+  const name = state?.parent_name ?? "Aunty";
+  // Asked in turn, in parallel (neighbour), or as backup because the helper is overdue.
+  const askingMe = Boolean(
+    esc &&
+      (esc.status === "accepted"
+        ? esc.backup?.includes(viewer.memberId)
+        : ["asking", "asking_neighbour", "asking_parent"].includes(esc.status) &&
+          (esc.current_contact === viewer.memberId || esc.parallel?.includes(viewer.memberId))),
+  );
   const iAmGoing = esc?.responder === viewer.memberId && esc?.status === "accepted";
   const resolved = esc?.status === "resolved" || esc?.status === "stopped";
   const someoneElse = Boolean(esc?.responder && esc.responder !== viewer.memberId);
@@ -190,8 +202,12 @@ function Respond({ escId, viewer }: { escId: string; viewer: Viewer }) {
           )}
 
           <div className="mt-auto flex flex-col gap-3 pt-10 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {esc?.still_on_floor && !resolved && (
+              <p className="m-0 text-center font-semibold text-alert">Her watch says she&apos;s still on the floor.</p>
+            )}
             {askingMe && (
               <>
+                <MinutesPicker value={mins} onChange={setMins} />
                 <button
                   type="button"
                   disabled={busy}

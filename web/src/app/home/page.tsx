@@ -1,649 +1,447 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AuthGate } from "@/components/AuthGate";
-import { Reveal } from "@/components/Reveal";
-import {
-  Alert,
-  ArrowRight,
-  Ask,
-  Bell,
-  Check,
-  ChevronRight,
-  Clock,
-  Cross,
-  Fall,
-  Heart,
-  Lock,
-  Note,
-  People,
-  Spark,
-  Sunrise,
-  Timeline as TimelineIcon,
-  Watch,
-} from "@/components/ui/Icon";
-import { AppHeader, AppShell, Banner, EmptyState, IconWell, PageHero, PillLink, SectionTitle, StatTile } from "@/components/ui/Shell";
+import { NeighbourScreen } from "@/components/family/NeighbourScreen";
+import { WhereToGo } from "@/components/family/WhereToGo";
+import { StepsBar } from "@/components/StepsBar";
+import { MinutesPicker } from "@/components/fall/MinutesPicker";
+import { useAlarm } from "@/hooks/useAlarm";
 import { useSurakshaState } from "@/hooks/useSurakshaState";
 import { ApiError, api } from "@/lib/api";
-import type { SurakshaAlertView, SurakshaState, Escalation } from "@/lib/surakshaTypes";
 import type { Viewer } from "@/lib/session";
-import { enablePush, pushStatus, type PushStatus } from "@/lib/push";
+import type { Escalation, SurakshaAlertView, SurakshaState } from "@/lib/surakshaTypes";
 import { cn } from "@/lib/utils";
 
-interface DashboardDay {
-  date: string;
-  wake_at?: string | null;
-  checkin_at?: string | null;
-  reminders_done: number;
-  simulated: boolean;
-  mood?: string | null;
-  unwell_reported?: boolean | null;
-}
-
 interface Dashboard {
-  days: DashboardDay[];
+  days: { date: string; wake_at?: string | null; mood?: string | null }[];
   alerts: SurakshaAlertView[];
   escalations: Escalation[];
   shared: { health: boolean; mood: boolean };
+  today: {
+    address: string | null;
+    phone: { last_heard: string | null; silent: boolean };
+    steps: { count: number | null; goal: number } | null;
+    woke_at: string | null;
+    slept_at: string | null;
+    slept_last_night: string | null;
+    reminders: { text: string; when: string; state: "due" | "upcoming" | "done" }[] | null;
+    medicines: { name: string; when: string }[] | null;
+    taken: number;
+    total: number;
+  };
+  phone_calls: { event: string; member?: string }[];
+  calls: { id: string; status: "requested" | "scheduled"; when: string | null; scheduled_for?: string; by?: string; day?: string; slot?: string; in_slot?: boolean; event_id?: string }[];
 }
 
+const ACTIVE = ["running", "starting", "asking", "asking_parent", "asking_neighbour", "accepted"];
+
 const ALERT_TITLES: Record<string, string> = {
-  no_wake: "Not up at her usual time",
-  no_response: "Didn't answer Suraksha",
-  parent_words: "Said she wasn't feeling well",
+  no_wake: "Was not up at her usual time",
+  no_response: "Did not answer",
+  parent_words: "Said she was not feeling well",
 };
 
 const alertTitle = (a: SurakshaAlertView) => {
-  if (a.kind === "fall") return `The ${a.source === "phone" ? "phone" : "watch"} thought she fell`;
+  if (a.kind === "fall") return a.help_pressed ? "Pressed Help" : "Possible fall";
   return ALERT_TITLES[a.kind] ?? a.kind.replace(/_/g, " ");
 };
 
 export default function HomePage() {
-  return <AuthGate>{(viewer, signOut) => <FamilyHome viewer={viewer} signOut={signOut} />}</AuthGate>;
+  return <AuthGate>{(viewer, signOut) => <Home viewer={viewer} signOut={signOut} />}</AuthGate>;
 }
 
-function FamilyHome({ viewer, signOut }: { viewer: Viewer; signOut?: () => void }) {
-  const { state, connected, lastError } = useSurakshaState();
+function Home({ viewer, signOut }: { viewer: Viewer; signOut?: () => void }) {
+  const { state, lastError } = useSurakshaState();
+  if (viewer.isParent) {
+    return (
+      <main className="mx-auto flex min-h-[90dvh] max-w-md flex-col items-center justify-center gap-4">
+        <Link href="/parent" className="btn btn-primary btn-lg no-underline">
+          Open Aunty&apos;s screen
+        </Link>
+      </main>
+    );
+  }
+  // Until we know who is looking, load nothing: a neighbour must not ask for the family's view.
+  if (!state.family_roster.length) return lastError ? <p className="m-0 p-4 text-alert">{lastError}</p> : null;
+  const role = state.family_roster.find((m) => m.id === viewer.memberId)?.role;
+  if (role === "neighbour") return <NeighbourScreen />;
+  return <FamilyHome viewer={viewer} state={state} error={lastError} signOut={signOut} />;
+}
+
+/** One shared screen for her children: what needs you, how today went, and a way to check up. */
+function FamilyHome({ viewer, state, error, signOut }: { viewer: Viewer; state: SurakshaState; error: string | null; signOut?: () => void }) {
   const [dash, setDash] = useState<Dashboard | null>(null);
-  const [dashError, setDashError] = useState<string | null>(null);
-  const [openAlert, setOpenAlert] = useState<string | null>(null);
-  const [push, setPush] = useState<PushStatus>("unsupported");
-
-  const load = useCallback(async () => {
-    try {
-      setDash(await api<Dashboard>("/suraksha/dashboard"));
-      setDashError(null);
-    } catch (err) {
-      setDashError(err instanceof ApiError ? err.message : "Could not load the dashboard.");
-    }
-  }, []);
-
+  const [mins, setMins] = useState(15);
+  const [problem, setProblem] = useState<string | null>(null);
+  // A failed refresh clears itself on the next good one; a failed button press stays until the next press.
+  const [loadProblem, setLoadProblem] = useState<string | null>(null);
+  const load = useCallback(
+    () =>
+      api<Dashboard>("/suraksha/dashboard").then(
+        (data) => {
+          setDash(data);
+          setLoadProblem(null);
+        },
+        (err) => setLoadProblem(err instanceof ApiError ? err.message : "Could not load."),
+      ),
+    [],
+  );
   useEffect(() => {
     void load();
-    void pushStatus().then(setPush);
-    const timer = window.setInterval(() => document.visibilityState === "visible" && void load(), 15_000);
+    const timer = window.setInterval(() => void load(), 4000);
     return () => window.clearInterval(timer);
   }, [load]);
 
-  if (viewer.isParent) {
-    return (
-      <AppShell width="phone" className="items-center justify-center text-center">
-        <p className="m-0 text-ink-soft">This device is Amma&apos;s.</p>
-        <Link href="/parent" className="btn btn-primary no-underline">
-          Open Amma&apos;s Suraksha
-          <ArrowRight size={16} />
-        </Link>
-      </AppShell>
-    );
-  }
-
-  const today = dash?.days.at(-1);
-  const activeEsc = dash?.escalations.find((e) =>
-    ["running", "starting", "asking", "asking_parent", "accepted"].includes(e.status),
-  );
-  const quiet = state.escalation_state === "none" && !activeEsc;
-
-  return (
-    <AppShell>
-      <AppHeader
-        label={`Family · ${state.parent_name}`}
-        live={connected}
-        actions={
-          <>
-            {push !== "enabled" && push !== "unsupported" && (
-              <PillLink tone="accent" onClick={() => void enablePush().then(setPush)}>
-                <Bell size={13} />
-                Turn on alerts
-              </PillLink>
-            )}
-            <PillLink href="/command">
-              <TimelineIcon size={13} />
-              Timeline
-            </PillLink>
-            {signOut && <PillLink onClick={signOut}>Sign out</PillLink>}
-          </>
-        }
-      />
-
-      {(lastError || dashError) && (
-        <Banner tone="alert">
-          <Alert size={17} />
-          <span>{dashError || lastError}</span>
-        </Banner>
-      )}
-
-      <AnimatePresence>
-        {activeEsc && <ActiveEscalation esc={activeEsc} state={state} viewer={viewer} onChange={load} />}
-      </AnimatePresence>
-
-      <Reveal>
-        <section className="grid gap-4 lg:grid-cols-[1.55fr_1fr]">
-          <PageHero
-            tone={quiet ? "ok" : "warn"}
-            icon={quiet ? <Heart size={15} /> : <Alert size={15} />}
-            eyebrow={quiet ? "Nothing to do" : `Tier ${state.tier}`}
-            title={quiet ? "Boring is good." : state.tier_narration}
-            lede={
-              quiet
-                ? `${state.parent_name} is going about her day. Suraksha speaks up only when something is actually different.`
-                : (state.last_decision?.summary ?? "Suraksha is checking on her now.")
-            }
-          >
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <StatTile
-                label="Woke"
-                value={state.today.wake_detected_at ?? "not yet"}
-                hint={`usually ${state.baseline.wake_window[0]}–${state.baseline.wake_window[1]}`}
-                tone={state.today.wake_detected_at ? "ok" : undefined}
-              />
-              <StatTile label="Talked to Suraksha" value={state.today.checkin_completed ? "yes" : "not yet"} />
-              <StatTile label="Reminders done" value={String(today?.reminders_done ?? state.today.reminders_done ?? 0)} />
-            </div>
-          </PageHero>
-          <AskAlly name={state.parent_name} />
-        </section>
-      </Reveal>
-
-      <Reveal delay={0.06}>
-        <section className="panel p-6">
-          <SectionTitle
-            eyebrow="Routine model"
-            title="Wake time · last 14 days"
-            aside={
-              <span className="eyebrow-sm flex items-center gap-1.5 text-ink-faint">
-                <span className="inline-block h-2.5 w-2.5 rounded-full border border-warn bg-warn-wash" />
-                simulated baseline
-              </span>
-            }
-          />
-          <WakeChart days={dash?.days ?? []} window={state.baseline.wake_window} />
-        </section>
-      </Reveal>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Reveal delay={0.1}>
-          <section className="panel h-full p-6">
-            <SectionTitle eyebrow="History" title="When Suraksha checked in" />
-            <div className="mt-4">
-              {(dash?.alerts ?? []).length === 0 ? (
-                <EmptyState icon={<Heart size={22} />}>Nothing yet. Most days, Suraksha says nothing at all.</EmptyState>
-              ) : (
-                <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                  {(dash?.alerts ?? []).map((a) => (
-                    <li key={a.id}>
-                      <button type="button" onClick={() => setOpenAlert(a.id)} className="list-row group items-center justify-between">
-                        <span className="flex items-center gap-3">
-                          <IconWell tone={a.status === "resolved" ? "ok" : "warn"}>
-                            {a.kind === "no_wake" ? <Sunrise size={17} /> : a.kind === "fall" ? <Fall size={17} /> : a.kind === "no_response" ? <Clock size={17} /> : <Alert size={17} />}
-                          </IconWell>
-                          <span>
-                            <span className="block text-[0.98rem] font-semibold text-ink">{alertTitle(a)}</span>
-                            <span className="tnum block text-xs text-ink-faint">
-                              {new Date(a.created_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}
-                              {a.judgment ? ` · ${a.judgment.severity}` : ""}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="eyebrow-sm flex items-center gap-1 text-ink-faint transition group-hover:text-ink">
-                          why
-                          <ChevronRight size={13} />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-        </Reveal>
-
-        <Reveal delay={0.14}>
-          <div className="flex h-full flex-col gap-4">
-            <SendNote name={state.parent_name} />
-            <section className="panel flex-1 p-6">
-              <SectionTitle eyebrow="Privacy" title="What you can see" />
-              <ul className="m-0 mt-4 flex list-none flex-col gap-2.5 p-0 text-sm text-ink-soft">
-                <SharedRow ok label="Her routine and safety" />
-                <SharedRow ok={Boolean(dash?.shared.mood)} label="How she seems" />
-                <SharedRow ok={Boolean(dash?.shared.health)} label="Health she mentions" />
-                <SharedRow ok={false} label="Her conversations with Suraksha" />
-              </ul>
-              <p className="m-0 mt-4 border-t border-line pt-4 text-xs leading-relaxed text-ink-faint">
-                {state.parent_name} sets these by voice and can change them any time. Suraksha is not an emergency service —
-                if it&apos;s urgent, call <strong className="text-ink">112</strong>.
-              </p>
-            </section>
-          </div>
-        </Reveal>
-      </div>
-
-      <p className="eyebrow-sm flex items-center gap-2 text-ink-faint">
-        <Watch size={13} />
-        {state.honesty}
-      </p>
-
-      <AnimatePresence>{openAlert && <WhyDrawer alertId={openAlert} onClose={() => setOpenAlert(null)} />}</AnimatePresence>
-    </AppShell>
-  );
-}
-
-function SharedRow({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <li className="flex items-center gap-2.5">
-      <IconWell tone={ok ? "ok" : "quiet"}>
-        {ok ? <Check size={13} /> : <Lock size={13} />}
-      </IconWell>
-      <span className={ok ? "text-ink" : "text-ink-faint"}>{label}</span>
-    </li>
-  );
-}
-
-function toMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-}
-
-function WakeChart({ days, window: win }: { days: DashboardDay[]; window: [string, string] }) {
-  const lo = toMinutes(win[0]) - 75;
-  const hi = toMinutes(win[1]) + 105;
-  const W = 720;
-  const H = 190;
-  const x = (i: number) => 34 + (i * (W - 68)) / Math.max(1, days.length - 1);
-  const y = (min: number) => H - 26 - ((Math.min(hi, Math.max(lo, min)) - lo) / (hi - lo)) * (H - 52);
-  const points = days.map((d, i) => {
-    const woke = d.wake_at ? new Date(d.wake_at) : null;
-    return { d, i, minutes: woke ? woke.getHours() * 60 + woke.getMinutes() : null };
-  });
-  const line = points
-    .filter((p) => p.minutes !== null)
-    .map((p, n) => `${n === 0 ? "M" : "L"} ${x(p.i)} ${y(p.minutes as number)}`)
-    .join(" ");
-
-  if (days.length === 0) {
-    return <p className="m-0 mt-4 text-sm text-ink-faint">No days recorded yet.</p>;
-  }
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mt-5 w-full" role="img" aria-label="Wake time over the last 14 days">
-      <rect
-        x="18"
-        width={W - 36}
-        y={y(toMinutes(win[1]))}
-        height={Math.max(2, y(toMinutes(win[0])) - y(toMinutes(win[1])))}
-        rx="8"
-        fill="var(--ok-wash)"
-      />
-      <text x="26" y={y(toMinutes(win[1])) - 7} fontSize="10" letterSpacing="0.12em" fill="var(--ink-faint)">
-        HER USUAL WINDOW · {win[0]}–{win[1]}
-      </text>
-      <path d={line} fill="none" stroke="var(--ink)" strokeWidth="1.6" strokeOpacity="0.45" strokeLinecap="round" />
-      {points.map(({ d, i, minutes }) => (
-        <g key={d.date}>
-          {minutes !== null ? (
-            <circle
-              cx={x(i)}
-              cy={y(minutes)}
-              r={d.simulated ? 5 : 7}
-              fill={d.simulated ? "var(--paper)" : "var(--ink)"}
-              stroke={d.simulated ? "var(--warn)" : "var(--ink)"}
-              strokeWidth="1.8"
-            />
-          ) : (
-            <g>
-              <line x1={x(i)} y1={H - 34} x2={x(i)} y2={H - 44} stroke="var(--alert)" strokeWidth="2" strokeLinecap="round" />
-              <circle cx={x(i)} cy={H - 30} r="1.8" fill="var(--alert)" />
-            </g>
-          )}
-          <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="9.5" fill="var(--ink-faint)">
-            {d.date.slice(8)}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-function AskAlly({ name }: { name: string }) {
-  const [q, setQ] = useState("");
-  const [answer, setAnswer] = useState<{ status: string; answer: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const ask = async () => {
-    if (!q.trim()) return;
-    setBusy(true);
-    try {
-      setAnswer(await api<{ status: string; answer: string }>("/suraksha/family/ask", { method: "POST", json: { question: q } }));
-    } catch (err) {
-      setAnswer({ status: "error", answer: err instanceof ApiError ? err.message : "Could not ask Suraksha." });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="panel flex flex-col p-6">
-      <SectionTitle eyebrow="Grounded" title="Ask Suraksha" />
-      <p className="m-0 mt-2 text-sm leading-relaxed text-ink-soft">
-        Answers come only from what Suraksha recorded — otherwise it says it isn&apos;t sure.
-      </p>
-      <form
-        className="mt-4 flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void ask();
-        }}
-      >
-        <input
-          className="field"
-          placeholder={`Did ${name} wake up on time this week?`}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? "Checking the record…" : "Ask"}
-          {!busy && <Ask size={15} />}
-        </button>
-      </form>
-      {answer && (
-        <div
-          className={cn(
-            "mt-4 flex items-start gap-2.5 rounded-[12px] px-3.5 py-3 text-sm leading-relaxed",
-            answer.status === "answered"
-              ? "bg-calm-wash text-ink"
-              : answer.status === "not_permitted"
-                ? "bg-warn-wash text-ink"
-                : "bg-paper-sunk text-ink-soft",
-          )}
-        >
-          <span className="mt-0.5 text-ink-faint">
-            {answer.status === "answered" ? <Spark size={15} /> : answer.status === "not_permitted" ? <Lock size={15} /> : <Ask size={15} />}
-          </span>
-          <span>{answer.answer}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SendNote({ name }: { name: string }) {
-  const [text, setText] = useState("");
-  const [sent, setSent] = useState(false);
-  return (
-    <form
-      className="panel flex flex-col p-6"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!text.trim()) return;
-        await api("/suraksha/family/note", { method: "POST", json: { text } }).catch(() => undefined);
-        setText("");
-        setSent(true);
-      }}
-    >
-      <SectionTitle eyebrow="Say hello" title={`Send ${name} a note`} />
-      <p className="m-0 mt-2 text-sm leading-relaxed text-ink-soft">Suraksha reads it to her in her own language.</p>
-      <div className="mt-4 flex gap-2">
-        <input
-          className="field flex-1"
-          placeholder="I'll call you at 7 tonight"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setSent(false);
-          }}
-        />
-        <button type="submit" className="btn btn-ghost shrink-0">
-          {sent ? <Check size={15} /> : <Note size={15} />}
-          {sent ? "Sent" : "Send"}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function ActiveEscalation({
-  esc,
-  state,
-  viewer,
-  onChange,
-}: {
-  esc: Escalation;
-  state: SurakshaState;
-  viewer: Viewer;
-  onChange: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  // The shared sign-in answers for whichever child Suraksha asked.
+  const mine = viewer.memberId === "family" ? ["priya", "rahul"] : [viewer.memberId];
+  const name = state.parent_name;
   const names = Object.fromEntries(state.family_roster.map((m) => [m.id, m.name]));
-  const reply = async (decision: "accept" | "decline" | "arrived") => {
-    setBusy(true);
+  const esc = dash?.escalations.find((e) => ACTIVE.includes(e.status));
+  const asked = !esc
+    ? undefined
+    : esc.status === "accepted"
+      ? mine.find((m) => esc.backup?.includes(m))
+      : mine.find((m) => esc.current_contact === m || esc.parallel?.includes(m));
+  const going = esc?.status === "accepted" ? mine.find((m) => m === esc.responder) : undefined;
+  const call = dash?.alerts.find((a) => a.status === "peela" && mine.includes(a.peela_member ?? ""));
+  const latest = dash?.alerts.find((a) => a.status !== "resolved" && a.escalation_id === esc?.id);
+
+  const fallNow = dash?.alerts.find((a) => a.kind === "fall" && a.status === "investigating");
+  const alarm = useAlarm(asked ? `${name} needs you` : fallNow ? `${name} may have fallen` : null);
+
+  const post = async (path: string, json: object, as: string) => {
+    setProblem(null);
     try {
-      await api(`/suraksha/escalations/${esc.id}/reply`, { method: "POST", json: { decision } });
-      navigator.vibrate?.([40, 30, 80]);
-      setMsg(null);
+      await api(path, { method: "POST", json, headers: { "x-dev-member": as } });
     } catch (err) {
-      setMsg(err instanceof ApiError ? err.message : "Could not send.");
-    } finally {
-      setBusy(false);
-      onChange();
+      setProblem(err instanceof ApiError ? err.message : "Could not send.");
     }
+    await load();
   };
-  const askingMe = esc.current_contact === viewer.memberId;
-  const iAmGoing = esc.responder === viewer.memberId && esc.status === "accepted";
+  const reply = (decision: "accept" | "decline" | "arrived", as: string) =>
+    post(`/suraksha/escalations/${esc!.id}/reply`, decision === "accept" ? { decision, eta_min: mins } : { decision }, as);
 
-  return (
-    <motion.section
-      initial={{ opacity: 0, y: -10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      className="panel overflow-hidden border-warn/50"
-    >
-      <div className="bg-warn-wash px-6 py-5">
-        <p className="eyebrow m-0 flex items-center gap-2 text-warn">
-          <People size={15} />
-          Suraksha is coordinating
-        </p>
-        <h2 className="display m-0 mt-2 text-[1.5rem] text-ink">{state.last_decision?.summary ?? state.tier_narration}</h2>
-        {msg && <p className="m-0 mt-2 text-sm text-alert">{msg}</p>}
-        {(askingMe || iAmGoing) && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {askingMe && (
-              <>
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void reply("accept")}>
-                  <Check size={15} />I can go
-                </button>
-                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void reply("decline")}>
-                  <Cross size={15} />
-                  Can&apos;t right now
-                </button>
-              </>
-            )}
-            {iAmGoing && (
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void reply("arrived")}>
-                <Heart size={15} />
-                I&apos;ve arrived
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      <ol className="m-0 list-none border-t border-line p-0">
-        {esc.timeline.map((ev, i) => (
-          <li key={i} className="flex items-center gap-3 border-b border-line/60 px-6 py-2.5 text-sm last:border-b-0">
-            <span className="tnum w-14 shrink-0 text-xs text-ink-faint">
-              {new Date(ev.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-            </span>
-            <span className="text-ink-soft">
-              {ev.event.replace(/_/g, " ")}
-              {ev.member ? ` · ${names[ev.member] ?? ev.member}` : ""}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </motion.section>
-  );
-}
-
-interface AlertDetail {
-  alert: SurakshaAlertView & { gate?: { code: string; level: string; detail?: unknown }[]; resolution?: string };
-  baseline: SurakshaState["baseline"];
-  escalation: Escalation | null;
-  consent_decisions: { at: string; principal_id: string; action: string; topic: string; decision: string; reason: string }[];
-  parent_words_note: string | null;
-}
-
-function WhyDrawer({ alertId, onClose }: { alertId: string; onClose: () => void }) {
-  const [detail, setDetail] = useState<AlertDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    api<AlertDetail>(`/suraksha/alerts/${alertId}`).then(setDetail, (err) => setError(err.message));
-  }, [alertId]);
-  const j = detail?.alert.judgment;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-40 flex justify-end bg-ink/25 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
-      <motion.aside
-        initial={{ x: 40, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        exit={{ x: 40, opacity: 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="thin-scroll h-full w-full max-w-lg overflow-auto border-l border-line bg-paper p-7"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="eyebrow m-0 text-alert">Why Suraksha checked in</p>
-            {detail && <h2 className="display m-0 mt-2 text-[1.6rem] text-ink">{alertTitle(detail.alert)}</h2>}
-          </div>
-          <button type="button" className="icon-well border border-line bg-card text-ink-soft transition hover:bg-paper-sunk" onClick={onClose}>
-            <Cross size={16} />
+  let status: ReactNode;
+  if (asked) {
+    status = (
+      <Status tone="alert" title={`${name} needs someone with her`} note={latest ? alertTitle(latest) : undefined}>
+        <MinutesPicker value={mins} onChange={setMins} />
+        <button type="button" className="btn btn-alert btn-lg btn-block mt-3" onClick={() => void reply("accept", asked)}>
+          I&apos;m going
+        </button>
+        <button type="button" className="btn btn-ghost btn-block mt-2" onClick={() => void reply("decline", asked)}>
+          I can&apos;t
+        </button>
+      </Status>
+    );
+  } else if (going) {
+    status = (
+      <Status tone="warn" title={`You're going to ${name}`} note={esc!.still_on_floor ? "Her watch says she is still on the floor." : undefined}>
+        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void reply("arrived", going)}>
+          I&apos;ve reached
+        </button>
+      </Status>
+    );
+  } else if (call) {
+    status = (
+      <Status tone="warn" title={`Please give ${name} a call`} note="She says she is okay. Nothing urgent.">
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-primary flex-1" onClick={() => void post(`/suraksha/alerts/${call.id}/peela`, { answer: "spoke" }, call.peela_member!)}>
+            I spoke to her
+          </button>
+          <button type="button" className="btn btn-ghost flex-1" onClick={() => void post(`/suraksha/alerts/${call.id}/peela`, { answer: "no_answer" }, call.peela_member!)}>
+            She didn&apos;t pick up
           </button>
         </div>
+      </Status>
+    );
+  } else if (esc) {
+    status = <Status tone="warn" title={esc.responder ? `${names[esc.responder] ?? esc.responder} is going to ${name}` : `Getting someone to ${name}`} />;
+  } else if (fallNow) {
+    status = (
+      <Status tone="alert" title={`${name} may have fallen`} note="Please call her now. Suraksha is asking her too; if she does not answer, you will be asked to go." />
+    );
+  } else if (state.escalation_state === "investigating") {
+    status = <Status tone="warn" title={`Checking on ${name}`} note="Suraksha is asking her first." />;
+  } else if (dash?.today.phone.silent) {
+    status = null; // no card, but never "is okay" when her phone has gone quiet
+  } else {
+    status = <Status tone="ok" title={`${name} is okay`} note="Nothing needs you." />;
+  }
 
-        {error && <p className="mt-4 text-sm text-alert">{error}</p>}
-        {detail && (
-          <div className="mt-7 flex flex-col gap-7">
-            <Step n="01" title="What was different from her normal">
-              <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-                {(detail.alert.gate ?? []).map((g, i) => (
-                  <li key={i} className="rounded-[12px] bg-paper-sunk px-3.5 py-2.5">
-                    <span className="text-ink">{g.code.replace(/_/g, " ")}</span>
-                    <span className="eyebrow-sm ml-2 text-ink-faint">{g.level}</span>
-                    {g.detail ? (
-                      <span className="tnum mt-1 block text-xs text-ink-faint">{JSON.stringify(g.detail)}</span>
-                    ) : null}
-                  </li>
-                ))}
-                <li className="text-xs text-ink-faint">
-                  Her usual wake window: {detail.baseline.wake_window[0]}–{detail.baseline.wake_window[1]}
-                </li>
-              </ul>
-            </Step>
+  const mood = dash?.shared.mood ? [...(dash?.days ?? [])].reverse().find((d) => d.mood)?.mood : null;
+  const week = [...(dash?.days ?? [])].slice(-7).reverse();
 
-            <Step n="02" title="What the judge concluded">
-              {j ? (
-                <div className="rounded-[12px] bg-calm-wash px-4 py-3.5 text-sm">
-                  <div className="flex items-center gap-4">
-                    <Meter label="severity" value={j.severity} />
-                    <Meter label="confidence" value={`${Math.round(j.confidence * 100)}%`} />
-                  </div>
-                  <ul className="m-0 mt-3 flex list-none flex-col gap-1 p-0 text-ink-soft">
-                    {j.reasons.map((r, i) => (
-                      <li key={i}>· {r}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <p className="m-0 text-sm text-ink-soft">Suraksha asked her first — no judgement was needed yet.</p>
-              )}
-              {detail.parent_words_note && (
-                <p className="m-0 mt-3 flex items-center gap-2 text-sm text-ink-faint">
-                  <Lock size={15} />
-                  {detail.parent_words_note}
-                </p>
-              )}
-            </Step>
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-4 px-4 pb-10 pt-4">
+      {(problem || loadProblem || error) && <p className="m-0 text-alert">{problem || loadProblem || error}</p>}
+      {!alarm.ready && (
+        <button type="button" className="btn btn-primary btn-block" onClick={() => void alarm.enable()}>
+          Turn on alert sound
+        </button>
+      )}
+      {status}
+      {(asked || going || fallNow) && (
+        <section className="panel p-4">
+          <WhereToGo address={dash?.today.address} />
+        </section>
+      )}
+      {dash?.phone_calls.map((c, i) => (
+        <p key={i} className="panel m-0 p-3 text-sm text-ink">
+          Phone call to {names[c.member ?? ""] ?? c.member}: {c.event === "phone_answered" ? "answered" : c.event === "phone_failed" ? "could not be placed" : "not picked up"}
+        </p>
+      ))}
+      {dash?.calls.map((c) => (
+        <CallRequest
+          key={c.id}
+          call={c}
+          name={name}
+          who={c.by ? names[c.by] : undefined}
+          mine={!c.by || mine.includes(c.by)}
+          onSend={(json) => post(`/suraksha/family/calls/${c.id}`, json, c.by && mine.includes(c.by) ? c.by : mine[0])}
+        />
+      ))}
 
-            <Step n="03" title="Who Suraksha contacted, and why it was allowed">
-              <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-                {detail.consent_decisions.length === 0 && <li className="text-ink-faint">No one was contacted.</li>}
-                {detail.consent_decisions.map((d, i) => (
-                  <li
-                    key={i}
-                    className={cn(
-                      "flex items-start gap-2.5 rounded-[12px] px-3.5 py-2.5",
-                      d.decision === "allow" ? "bg-ok-wash" : "bg-alert-wash",
-                    )}
-                  >
-                    <span className={d.decision === "allow" ? "mt-0.5 text-ok" : "mt-0.5 text-alert"}>
-                      {d.decision === "allow" ? <Check size={15} /> : <Cross size={15} />}
-                    </span>
-                    <span>
-                      <span className="block text-ink">
-                        {d.principal_id} · {d.action.replace(/_/g, " ")} ({d.topic})
-                      </span>
-                      <span className="block text-xs text-ink-faint">{d.reason}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Step>
+      <section className="panel p-4">
+        <h2 className="card-title">Reminders today</h2>
+        {dash?.today.reminders === null && <p className="m-0 mt-2 text-sm text-ink-faint">She keeps her health private.</p>}
+        {dash?.today.reminders?.length === 0 && <p className="m-0 mt-2 text-sm text-ink-faint">None set today.</p>}
+        <ul className="m-0 mt-2 list-none p-0">
+          {dash?.today.reminders?.map((r, i) => (
+            <li key={i} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">
+              <span className="min-w-0">
+                <span className="block text-ink first-letter:uppercase">{r.text}</span>
+                <span className="block text-xs text-ink-faint">
+                  {r.state === "upcoming" ? `Set for ${clock12(r.when)}` : `Reminded at ${clock12(r.when)}`}
+                </span>
+              </span>
+              <Chip tone={r.state === "done" ? "ok" : r.state === "due" ? "warn" : "quiet"}>
+                {r.state === "done" ? "Done" : r.state === "due" ? "Reminded, not done yet" : "Waiting"}
+              </Chip>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-            {detail.alert.resolution && (
-              <p className="m-0 flex items-center gap-2 border-t border-line pt-5 text-sm text-ok">
-                <Heart size={15} />
-                Resolved: {detail.alert.resolution.replace(/_/g, " ")}
-              </p>
-            )}
-          </div>
-        )}
-      </motion.aside>
-    </motion.div>
+      <section className="panel p-4">
+        <h2 className="card-title">Her medicines</h2>
+        {dash?.today.medicines === null && <p className="m-0 mt-2 text-sm text-ink-faint">She keeps her health private.</p>}
+        <ul className="m-0 mt-2 list-none p-0">
+          {dash?.today.medicines?.map((m) => (
+            <li key={m.name} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">
+              <span className="text-ink">{m.name}</span>
+              <Chip tone="quiet">{m.when}</Chip>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="panel p-4">
+        <h2 className="card-title">Steps today</h2>
+        {dash?.today.steps === null && <p className="m-0 mt-2 text-sm text-ink-faint">She keeps her health private.</p>}
+        {dash?.today.steps && <StepsBar {...dash.today.steps} who="She" />}
+      </section>
+
+      <section className="grid grid-cols-3 gap-3 text-center">
+        <Fact label="Woke up" value={dash?.today.woke_at ? clock12(dash.today.woke_at) : "Not yet"} />
+        <Fact
+          label={dash?.today.slept_at ? "Went to sleep" : "Slept last night"}
+          value={clock12(dash?.today.slept_at ?? dash?.today.slept_last_night ?? "Not told")}
+        />
+        <Fact label="Reminders done" value={dash ? `${dash.today.taken} of ${dash.today.total}` : "…"} />
+      </section>
+
+      <AskBox name={name} />
+
+      <details className="panel p-4">
+        <summary className="cursor-pointer font-semibold text-ink">Past alerts</summary>
+        <ul className="m-0 mt-2 list-none p-0">
+          {(dash?.alerts ?? []).length === 0 && <li className="py-2 text-ink-faint">None.</li>}
+          {(dash?.alerts ?? []).slice(0, 8).map((a) => (
+            <li key={a.id} className="flex justify-between gap-3 border-b border-line py-2 text-sm last:border-b-0">
+              <span className="text-ink">{alertTitle(a)}</span>
+              <span className="text-ink-faint">{new Date(a.created_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+
+      <details className="panel p-4">
+        <summary className="cursor-pointer font-semibold text-ink">Her week</summary>
+        {mood && <p className="m-0 mt-2 text-sm text-ink">Lately she seems {mood}.</p>}
+        <ul className="m-0 mt-2 list-none p-0">
+          {week.map((d) => (
+            <li key={d.date} className="flex justify-between border-b border-line py-2 text-sm last:border-b-0">
+              <span className="text-ink">{new Date(`${d.date}T00:00:00`).toLocaleDateString([], { weekday: "short", day: "numeric" })}</span>
+              <span className="text-ink-faint">{d.wake_at ? `woke ${new Date(d.wake_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "no wake recorded"}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="m-0 mt-2 text-xs text-ink-faint">Days before today are sample history.</p>
+      </details>
+
+      <p className="m-0 text-center text-xs text-ink-faint">
+        Her conversations stay private. Emergency: <a href="tel:112">112</a>
+      </p>
+      {signOut && (
+        <button type="button" className="btn btn-ghost" onClick={signOut}>
+          Sign out
+        </button>
+      )}
+    </main>
   );
 }
 
-function Step({ n, title, children }: { n: string; title: string; children: React.ReactNode }) {
+function CallRequest({
+  call,
+  name,
+  who,
+  mine,
+  onSend,
+}: {
+  call: Dashboard["calls"][number];
+  name: string;
+  who?: string;
+  mine: boolean;
+  onSend: (json: { at?: string; done?: boolean }) => void;
+}) {
+  const [at, setAt] = useState(call.scheduled_for ?? "19:00");
+  const booked = call.status === "scheduled";
+  const asked = call.slot ? (call.slot === "night" ? "tonight" : `in the ${call.slot}`) : null;
+  const time = (
+    <input type="time" className="field min-w-0 flex-1" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Call time" />
+  );
   return (
-    <section>
-      <p className="eyebrow m-0 flex items-center gap-2 text-ink-faint">
-        <span className="tnum text-alert">{n}</span>
-        {title}
+    <section className="panel bg-warn-wash! p-4">
+      <p className="m-0 font-semibold text-ink">
+        {booked ? `Call ${name} ${dayWords(call.day)} at ${clock12(call.scheduled_for ?? "")}` : `${name} wants to talk${call.when ? `: ${call.when}` : ""}`}
       </p>
-      <div className="mt-3">{children}</div>
+      {booked && (
+        <p className="m-0 mt-1 text-sm text-ink-soft">
+          {asked && `She asked for a call ${asked}. `}
+          {call.in_slot === false && "No one was free then, so this is the nearest time. "}
+          {who && (call.event_id ? `In ${who}'s Google Calendar.` : `For ${who}.`)}
+        </p>
+      )}
+      {!booked && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {time}
+          <button type="button" className="btn btn-primary" onClick={() => onSend({ at })}>
+            Schedule
+          </button>
+        </div>
+      )}
+      {mine && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {booked && !call.event_id && (
+            <a className="btn btn-primary no-underline" href={calendarLink(name, call)} target="_blank" rel="noreferrer">
+              Add to Google Calendar
+            </a>
+          )}
+          <button type="button" className="btn btn-ghost" onClick={() => onSend({ done: true })}>
+            We spoke
+          </button>
+        </div>
+      )}
+      {booked && mine && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-ink">Change time</summary>
+          <div className="mt-2 flex gap-2">
+            {time}
+            <button type="button" className="btn btn-ghost" onClick={() => onSend({ at })}>
+              Save
+            </button>
+          </div>
+        </details>
+      )}
     </section>
   );
 }
 
-function Meter({ label, value }: { label: string; value: string }) {
+function dayWords(day?: string): string {
+  if (!day) return "today";
+  const date = new Date(`${day}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const away = Math.round((date.getTime() - today.getTime()) / 86_400_000);
+  return away === 0 ? "today" : away === 1 ? "tomorrow" : `on ${date.toLocaleDateString([], { weekday: "long" })}`;
+}
+
+/** Opens a filled-in event in their own Google Calendar; nothing is added until they save it. */
+function calendarLink(name: string, call: Dashboard["calls"][number]): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const start = new Date(`${call.day}T${call.scheduled_for}:00`);
+  const stamp = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+  const query = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `Call ${name}`,
+    dates: `${stamp(start)}/${stamp(new Date(start.getTime() + 15 * 60_000))}`,
+    ctz: "Asia/Kolkata",
+  });
+  return `https://calendar.google.com/calendar/render?${query}`;
+}
+
+/** "18:43" -> "6:43 PM"; anything that is not a clock time is shown as it is. */
+function clock12(value: string): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!m) return value;
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+}
+
+function Chip({ tone, children }: { tone: "ok" | "warn" | "quiet"; children: ReactNode }) {
+  const color = { ok: "bg-ok-wash text-ok", warn: "bg-warn-wash text-warn", quiet: "bg-paper-sunk text-ink-soft" }[tone];
+  return <span className={cn("tag shrink-0 px-2.5 py-1 text-xs font-bold", color)}>{children}</span>;
+}
+
+function Status({ tone, title, note, children }: { tone: "ok" | "warn" | "alert"; title: string; note?: string; children?: ReactNode }) {
+  const color = { ok: "bg-ok-wash!", warn: "bg-warn-wash!", alert: "bg-alert-wash!" }[tone];
   return (
-    <span className="flex flex-col">
-      <span className="eyebrow-sm text-ink-faint">{label}</span>
-      <span className="mt-0.5 text-[1.05rem] font-semibold capitalize text-ink">{value}</span>
-    </span>
+    <section className={cn("panel p-5", color)} aria-live="polite">
+      <h1 className="m-0 text-[1.7rem] font-semibold leading-snug text-ink">{title}</h1>
+      {note && <p className="m-0 mt-1 text-ink-soft">{note}</p>}
+      {children && <div className="mt-4">{children}</div>}
+    </section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="panel px-1 py-3">
+      <p className="label m-0">{label}</p>
+      <p className="m-0 mt-1 text-[1.15rem] font-bold text-ink">{value}</p>
+    </div>
+  );
+}
+
+function AskBox({ name }: { name: string }) {
+  const [q, setQ] = useState("");
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="panel p-4">
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!q.trim()) return;
+          setBusy(true);
+          api<{ answer: string }>("/suraksha/family/ask", { method: "POST", json: { question: q } })
+            .then(
+              (r) => setAnswer(r.answer),
+              (err) => setAnswer(err instanceof ApiError ? err.message : "Could not ask."),
+            )
+            .finally(() => setBusy(false));
+        }}
+      >
+        <input className="field min-w-0 flex-1" placeholder={`Ask about ${name}'s day`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="submit" className="btn btn-ghost" disabled={busy}>
+          {busy ? "…" : "Ask"}
+        </button>
+      </form>
+      {answer && <p className="m-0 mt-3 text-ink">{answer}</p>}
+    </section>
   );
 }

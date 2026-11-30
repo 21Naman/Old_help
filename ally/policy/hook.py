@@ -46,6 +46,9 @@ TOOL_POLICIES: dict[str, ToolPolicy] = {
     "create_reminder": ToolPolicy("create_reminder", _const("self")),
     "set_privacy_rule": ToolPolicy("set_consent_rule", _const("self")),
     "recall_recent_days": ToolPolicy("recall", _const("self")),
+    "set_fall_helper": ToolPolicy("set_consent_rule", _const("self")),
+    "request_call": ToolPolicy("request_call", _const("self")),
+    "log_sleep": ToolPolicy("log_sleep", _const("self")),
     # Sending something to a child — principal is the child who would receive it.
     "send_message_to_family": ToolPolicy("share_update", _input_topic("routine"), recipient_member),
     # Family Q&A tools — principal is the asking family member.

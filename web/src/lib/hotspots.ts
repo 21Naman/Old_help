@@ -72,7 +72,7 @@ export const ALLY_SERVICES = [
     service: "Amazon Bedrock",
     icon: "bedrock.svg",
     title: "Ask her first",
-    body: "An agent reasons over what it knows, then talks to Amma in her language.",
+    body: "An agent reasons over what it knows, then talks to Aunty in her language.",
   },
   {
     id: "nova",
@@ -100,7 +100,7 @@ export const ALLY_SERVICES = [
     service: "Amazon Polly",
     icon: "polly.svg",
     title: "Speak gently",
-    body: "Voice replies Amma can hear without reading a screen.",
+    body: "Voice replies Aunty can hear without reading a screen.",
   },
   {
     id: "transcribe",

@@ -189,7 +189,7 @@ function TeamBody() {
       </div>
 
       <p className="world-team-footer">
-        Built for Amma, 72 — and every parent who&apos;d rather be trusted than
+        Built for Aunty, 72 — and every parent who&apos;d rather be trusted than
         watched.
       </p>
     </>

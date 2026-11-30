@@ -33,7 +33,8 @@ def _time(iso: str | None) -> str:
         return iso
 
 
-def _shares_health(parent_id: str, member_id: str) -> bool:
+def shares_health(parent_id: str, member_id: str, severity: str = "medium") -> bool:
+    """May this person be told about her health? Her rule makes an exception for critical emergencies."""
     member = get_repo().get_member(parent_id, member_id) or {}
     kind = "Neighbour" if member.get("role") == "neighbour" else "Family"
     return authorize(
@@ -43,6 +44,7 @@ def _shares_health(parent_id: str, member_id: str) -> bool:
         topic="health",
         requested_by=f"{kind}::{member_id}",
         audit=False,
+        context={"severity": severity},
     ).allowed
 
 
@@ -63,10 +65,10 @@ def _facts(parent_id: str, esc: dict[str, Any], alert: dict[str, Any], member_id
         names = [(repo.get_member(parent_id, m) or {}).get("name", m) for m in asked]
         facts.append("Already asked: " + ", ".join(names) + ".")
     reasons = (alert.get("judgment") or {}).get("reasons") or []
-    if reasons and _shares_health(parent_id, member_id):
+    if reasons and shares_health(parent_id, member_id, esc.get("severity") or "medium"):
         facts.extend(reasons[:3])
     elif reasons:
-        withheld.append(f"{profile.get('name', 'Amma')} keeps her health details private.")
+        withheld.append(f"{profile.get('name', 'Aunty')} keeps her health details private.")
     withheld.append("Her conversations with Suraksha are never shared.")
     return facts, withheld
 
@@ -78,7 +80,7 @@ def note(parent_id: str, esc_id: str, member_id: str) -> dict[str, Any]:
         raise NotFound("That request no longer exists.")
     alert = repo.get_alert(parent_id, esc.get("alert_id", "")) or {}
     profile = repo.get_profile(parent_id) or {}
-    name = profile.get("name", "Amma")
+    name = profile.get("name", "Aunty")
     device = f"Her {alert['source']}" if alert.get("source") else "Her watch or phone"
     facts, withheld = _facts(parent_id, esc, alert, member_id)
     return {
@@ -88,7 +90,7 @@ def note(parent_id: str, esc_id: str, member_id: str) -> dict[str, Any]:
         "at": alert.get("created_at") or esc.get("created_at"),
         "parent_name": name,
         "headline": f"{name} may need someone to check on her.",
-        "what_happened": _WHAT.get(alert.get("kind", ""), _WHAT["no_response"]).format(name=name, device=device),
+        "what_happened": f"{name} pressed Help." if alert.get("help_pressed") else _WHAT.get(alert.get("kind", ""), _WHAT["no_response"]).format(name=name, device=device),
         "checks": [
             f"Call {name} first.",
             "If she doesn't pick up, go and see her, or ask someone nearby.",
@@ -111,7 +113,7 @@ def guard_call(parent_id: str) -> dict[str, Any]:
         return {"ringing": False}
     profile = repo.get_profile(parent_id) or {}
     neighbour = repo.get_member(parent_id, neighbour_id) or {"name": neighbour_id}
-    name = profile.get("name", "Amma")
+    name = profile.get("name", "Aunty")
     n = note(parent_id, esc["id"], neighbour_id)
     return {
         "ringing": True,

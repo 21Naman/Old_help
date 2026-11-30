@@ -397,10 +397,12 @@ class Repo:
         found = self._get(parent_id, f"MSG#{existing.get('msg_id')}")
         return found or msg, False
 
-    def claim_pending_messages(self, parent_id: str, audience: str) -> list[dict[str, Any]]:
+    def claim_pending_messages(self, parent_id: str, audience: str, *, skip_kinds: tuple[str, ...] = ()) -> list[dict[str, Any]]:
         now_iso = clock.iso(clock.now())
         claimed: list[dict[str, Any]] = []
         for sk, raw in self._query_gsi(f"{GSI_PENDING}#{parent_id}#{audience}"):
+            if raw.get("kind") in skip_kinds:
+                continue
             try:
                 item = self._update(
                     parent_id,
@@ -446,6 +448,15 @@ class Repo:
     def messages_since(self, parent_id: str, since_iso: str, *, kind: str | None = None) -> list[dict[str, Any]]:
         rows = self._query_prefix(parent_id, "MSG#", newest_first=True, limit=200)
         return [r for r in rows if r.get("created_at", "") >= since_iso and (kind is None or r.get("kind") == kind)]
+
+    # ---- is her phone still there? --------------------------------------------------------
+
+    def set_phone_seen(self, parent_id: str, at_iso: str) -> None:
+        self._put(parent_id, "PHONE_SEEN", {"at": at_iso})
+
+    def phone_seen(self, parent_id: str) -> str | None:
+        row = self._get(parent_id, "PHONE_SEEN")
+        return row.get("at") if row else None
 
     # ---- reminders ------------------------------------------------------------------------
 

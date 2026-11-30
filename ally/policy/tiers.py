@@ -44,4 +44,4 @@ def decide(
 
 
 def calm_narration(parent_name: str) -> str:
-    return "Most days, Ally says nothing at all."
+    return "Most days, Suraksha says nothing at all."

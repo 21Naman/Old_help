@@ -49,6 +49,9 @@ export default function RootLayout({
       lang="en"
       className={`${instrumentSans.variable} ${syne.variable} ${cinzel.variable} ${ebGaramond.variable} ${jetbrainsMono.variable} ${notoDevanagari.variable}`}
     >
+      <head>
+        <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800&f[]=satoshi@400,500,700&display=swap" />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -20,7 +20,8 @@ class AllyHttp(
     private val tag = "AllyHttp"
     private val http = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        // A spoken reply is speech-to-text, the model and text-to-speech in one request.
+        .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
     /** kind: wake | activity | im_okay. Null readings are omitted rather than sent as zero. */
@@ -32,6 +33,48 @@ class AllyHttp(
     }
 
     fun imOkay(): Boolean = postWatch("im_okay")
+
+    /** Is the backend there? Reads nothing and changes nothing. */
+    fun reachable(): Boolean = call("GET", "/health", null) != null
+
+    /** Any device event with extra fields (getup_ref, getup_sample, drop). Null values are left out. */
+    fun postEvent(kind: String, fields: Map<String, Any?>): Boolean {
+        val json = JSONObject().put("kind", kind)
+        for ((k, v) in fields) if (v != null) json.put(k, v)
+        return post("/ally/watch", json.toString())
+    }
+
+    // ---- the fall conversation on the watch (device key) -------------------------------------
+
+    /** Report a fall; the reply carries the spoken question (`say` + `audio_base64`). */
+    fun deviceFall(): JSONObject? = call("POST", "/ally/device/fall", "{}")
+
+    /** Her recorded answer (16 kHz PCM16 WAV, base64). Reply: `say`, `audio_base64`, `fall_tier`, `stt_empty`. */
+    fun deviceAnswer(wavBase64: String): JSONObject? =
+        call("POST", "/ally/device/answer", JSONObject().put("audio_base64", wavBase64).put("mime_type", "audio/wav").toString())
+
+    /** Pending lines for her (stay updates, who is coming), each with audio. */
+    fun devicePending(): org.json.JSONArray? = call("GET", "/ally/device/pending", null)?.optJSONArray("messages")
+
+    private fun call(method: String, path: String, json: String?): JSONObject? {
+        return try {
+            val builder = Request.Builder()
+                .url(origin.trimEnd('/') + path)
+                .header("X-Ally-Device-Key", deviceKey)
+            if (method == "GET") builder.get()
+            else builder.post((json ?: "{}").toRequestBody("application/json".toMediaType()))
+            http.newCall(builder.build()).execute().use { res ->
+                val text = res.body?.string().orEmpty()
+                if (!res.isSuccessful) {
+                    Log.w(tag, "$method $path failed: HTTP ${res.code}")
+                    null
+                } else JSONObject(text.ifEmpty { "{}" })
+            }
+        } catch (e: Exception) {
+            Log.w(tag, "$method $path failed", e)
+            null
+        }
+    }
 
     private fun post(path: String, json: String): Boolean {
         repeat(2) { attempt ->

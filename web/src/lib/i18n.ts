@@ -2,7 +2,7 @@ import type { SurakshaLanguage } from "./surakshaTypes";
 
 const STRINGS = {
   talk: { "hi-IN": "बोलिए", "en-IN": "Talk" },
-  listening: { "hi-IN": "सुन रही हूँ… बोलकर फिर से दबाएँ", "en-IN": "Listening… tap again when you're done" },
+  listening: { "hi-IN": "सुन रही हूँ…", "en-IN": "Listening…" },
   thinking: { "hi-IN": "सोच रही हूँ…", "en-IN": "Thinking…" },
   typeHere: { "hi-IN": "यहाँ लिखें…", "en-IN": "Type here…" },
   send: { "hi-IN": "भेजें", "en-IN": "Send" },

@@ -21,7 +21,7 @@ export function WatchScene() {
           <Reveal>
             <span className="eyebrow text-alert">On the wrist</span>
             <h2 className="display mt-5 text-[clamp(1.85rem,3.8vw,2.85rem)] text-ink">
-              The watch notices. Amma stays in charge.
+              The watch notices. Aunty stays in charge.
             </h2>
             <p className="mt-6 max-w-[44ch] text-[1rem] font-normal leading-[1.6] text-ink-soft">
               First movement of the day. A quiet I&apos;m okay tap. She can

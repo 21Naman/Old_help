@@ -21,7 +21,9 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     const token = await idToken();
     if (token) headers.set("authorization", `Bearer ${token}`);
   } else {
-    headers.set("x-dev-member", devMember());
+    // The shared "family" sign-in reads as Priya, the child nearest to her, unless a call names someone.
+    const member = devMember();
+    if (!headers.has("x-dev-member")) headers.set("x-dev-member", member === "family" ? "priya" : member);
   }
   let res: Response;
   try {

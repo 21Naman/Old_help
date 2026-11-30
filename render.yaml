@@ -18,9 +18,9 @@ services:
       - key: WISPR_API_KEY
         sync: false
       - key: LLM_MODEL
-        value: groq/llama-3.3-70b-versatile
+        value: gemini/gemini-3.5-flash-lite
       - key: LLM_FALLBACK_MODEL
-        value: gemini/gemini-2.5-flash
+        value: groq/qwen/qwen3.8-27b
       - key: ALLY_JWT_SECRET
         generateValue: true
       - key: ALLY_HMAC_SECRET
@@ -35,12 +35,44 @@ services:
         sync: false
       - key: ALLY_SEED_PASSWORD
         sync: false
+      - key: SURAKSHA_DEMO_JOIN_CODE # demo only: unlocks /join and /board
+        sync: false
       - key: PUBLIC_WEB_URL
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      - key: CONNECT_INSTANCE_ID
+        sync: false
+      - key: CONNECT_CONTACT_FLOW_ID
+        sync: false
+      - key: CONNECT_SOURCE_NUMBER
+        sync: false
+      - key: CONNECT_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: TWILIO_TWIML_URL
+        sync: false
+      - key: CALL_MESSAGE_IN_LINK
+        sync: false
+      - key: TWILIO_SECONDARY_FROM_NUMBER
+        sync: false
+      - key: CALL_PRIMARY_NUMBER
+        sync: false
+      - key: CALL_SECONDARY_NUMBER
+        sync: false
       - key: ALLY_INPROC_SCHEDULER
-        value: "0"
+        value: "1" # silence after a fall must call family without anyone triggering it
 
   - type: web
     name: suraksha-web

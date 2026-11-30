@@ -14,12 +14,15 @@ from store.repo import get_repo
 PUSH_TITLES = {
     "morning": "Good morning",
     "reminder": "A gentle reminder",
-    "investigation": "Ally is checking in",
-    "neighbour_question": "Ally has a question",
+    "investigation": "Suraksha is checking in",
+    "neighbour_question": "Suraksha has a question",
     "family_note": "A note from family",
-    "escalation_ask": "Can you check on Amma?",
-    "escalation_update": "Update about Amma",
-    "all_clear": "Amma is okay",
+    "escalation_ask": "Can you check on Aunty?",
+    "escalation_update": "Update about Aunty",
+    "all_clear": "Aunty is okay",
+    "peela_call": "Please give Aunty a call",
+    "peela_said": "Suraksha",
+    "stay": "Suraksha",
 }
 
 
@@ -53,9 +56,13 @@ async def post(
     return {**msg, "created": created, "delivery": delivery}
 
 
-def claim(parent_id: str, audience: str) -> list[dict[str, Any]]:
+# Lines the watch should speak: the tablet shows the same thing on its status card.
+WATCH_KINDS = ("stay", "peela_said", "escalation_update")
+
+
+def claim(parent_id: str, audience: str, *, skip_kinds: tuple[str, ...] = ()) -> list[dict[str, Any]]:
     repo = get_repo()
-    messages = repo.claim_pending_messages(parent_id, audience)
+    messages = repo.claim_pending_messages(parent_id, audience, skip_kinds=skip_kinds)
     if audience == "parent":
         for msg in messages:
             repo.add_turn(parent_id, "ally", msg["body"], agent=f"proactive:{msg['kind']}", msg_id=msg["id"])

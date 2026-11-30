@@ -1,84 +1,92 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthGate } from "@/components/AuthGate";
-import { ShieldGlyph } from "@/components/landing/BrandMark";
-import { Check, Cross, Eye, Mic, Speaker, MESSAGE_ICONS } from "@/components/ui/Icon";
-import { AppHeader, AppShell, Banner, PillLink } from "@/components/ui/Shell";
-import { useSurakshaState } from "@/hooks/useSurakshaState";
+import { FallStatusCard, useFallStatus } from "@/components/fall/FallStatusCard";
+import { TabletHome } from "@/components/parent/TabletHome";
+import { StepsBar } from "@/components/StepsBar";
+import { TabletSetup } from "@/components/parent/TabletSetup";
+import { useTabletHome } from "@/components/parent/useTabletHome";
+import { Mic } from "@/components/ui/Icon";
 import { useProactive } from "@/hooks/useProactive";
+import { useSurakshaState } from "@/hooks/useSurakshaState";
 import { api } from "@/lib/api";
-import type { SurakshaLanguage, ProactiveMessage } from "@/lib/surakshaTypes";
 import { t } from "@/lib/i18n";
-import { enablePush, pushStatus } from "@/lib/push";
 import { startWavRecorder, type WavRecorder } from "@/lib/recordWav";
+import type { ProactiveMessage, SurakshaLanguage } from "@/lib/surakshaTypes";
 import { cn } from "@/lib/utils";
 
-const MAX_CLIP_MS = 10_000;
+const MAX_CLIP_MS = 11_000;
 
 export default function ParentPage() {
-  return <AuthGate>{() => <Companion />}</AuthGate>;
+  return <AuthGate>{(viewer) => (viewer.isParent ? <HerScreen /> : <ToFamilyApp />)}</AuthGate>;
 }
 
-function Companion() {
-  const { state, connected, lastError, lastSay, lastTts, setLastTts, lastSttEmpty, busy, send, refresh } = useSurakshaState({
-    speak: true,
-  });
+/** This page is hers. Anyone else belongs on the family screens. */
+function ToFamilyApp() {
+  const router = useRouter();
+  useEffect(() => router.replace("/home"), [router]);
+  return null;
+}
+
+/**
+ * One screen: one thing asking for her attention at a time, one big mic, one Help button.
+ * Everything else is behind "और".
+ */
+function HerScreen() {
+  const { state, lastError, lastSay, lastTts, setLastTts, lastSttEmpty, busy, send, refresh } = useSurakshaState({ speak: true });
   const lang: SurakshaLanguage = state.language ?? "hi-IN";
-  const [unlocked, setUnlocked] = useState(false);
-  const [blockedAudio, setBlockedAudio] = useState<string | null>(null);
+  const hi = lang === "hi-IN";
+  const fall = useFallStatus(true);
+  const { data: home, reload } = useTabletHome(true);
+  const [more, setMore] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [blockedAudio, setBlockedAudio] = useState<string | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recRef = useRef<WavRecorder | null>(null);
+  const starting = useRef(false);
   const stopTimer = useRef<number | undefined>(undefined);
-  const endRef = useRef<HTMLDivElement | null>(null);
 
   const play = useCallback((src: string) => {
     const el = audioRef.current ?? new Audio();
     audioRef.current = el;
+    el.onplay = () => setSpeaking(true);
+    el.onended = el.onpause = () => setSpeaking(false);
     el.src = src;
     el.play().then(
       () => setBlockedAudio(null),
-      () => setBlockedAudio(src),
+      () => setBlockedAudio(src), // the browser wants one touch before it will speak
     );
   }, []);
 
-  const chime = useCallback(() => {
-    try {
-      const ctx = new AudioContext();
-      [660, 880].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.18);
-        gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + i * 0.18 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.18 + 0.4);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(ctx.currentTime + i * 0.18);
-        osc.stop(ctx.currentTime + i * 0.18 + 0.45);
-      });
-    } catch {
-      /* no audio context */
-    }
+  // The same sentence is not read out again within two minutes unless she asks.
+  const lastSpoken = useRef({ text: "", at: 0 });
+  const fresh = useCallback((body: string) => {
+    const now = Date.now();
+    if (body === lastSpoken.current.text && now - lastSpoken.current.at < 120_000) return false;
+    lastSpoken.current = { text: body, at: now };
+    return true;
   }, []);
+  const speak = useCallback(
+    (body: string) =>
+      void api<{ audio_base64: string; mime_type: string }>("/suraksha/tts", { method: "POST", json: { text: body, language: lang } })
+        .then((tts) => play(`data:${tts.mime_type};base64,${tts.audio_base64}`))
+        .catch(() => undefined),
+    [lang, play],
+  );
 
   const { messages, dismiss } = useProactive(
     useCallback(
       (msg: ProactiveMessage) => {
-        chime();
         void refresh();
-        const language = (msg.data?.language as SurakshaLanguage | undefined) ?? lang;
-        void api<{ audio_base64: string; mime_type: string }>("/suraksha/tts", {
-          method: "POST",
-          json: { text: msg.body, language },
-        })
-          .then((tts) => play(`data:${tts.mime_type};base64,${tts.audio_base64}`))
-          .catch(() => undefined);
+        void reload();
+        if (fresh(msg.body)) speak(msg.body);
       },
-      [chime, lang, play, refresh],
+      [fresh, refresh, reload, speak],
     ),
   );
 
@@ -89,17 +97,8 @@ function Companion() {
   }, [lastTts, play, setLastTts]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [state.transcript.length, lastSay, messages.length]);
-
-  useEffect(() => {
     if (lastSttEmpty) setMicError(t("notHeard", lang));
   }, [lastSttEmpty, lang]);
-
-  const unlock = async () => {
-    setUnlocked(true);
-    if ((await pushStatus()) === "prompt") await enablePush().catch(() => undefined);
-  };
 
   const stopRecording = useCallback(async () => {
     window.clearTimeout(stopTimer.current);
@@ -110,319 +109,215 @@ function Companion() {
     try {
       const clip = await rec.stop();
       await send({ type: "parent_audio", audio_base64: clip.audio_base64, mime_type: clip.mime_type });
+      void reload();
     } catch {
       setMicError(t("notHeard", lang));
     }
-  }, [lang, send]);
+  }, [lang, reload, send]);
 
   const toggleMic = async () => {
     setMicError(null);
     if (recording) return stopRecording();
+    if (starting.current || busy) return;
+    starting.current = true;
+    audioRef.current?.pause(); // never record our own voice
     try {
-      recRef.current = await startWavRecorder();
+      recRef.current = await startWavRecorder(() => void stopRecording());
       setRecording(true);
       stopTimer.current = window.setTimeout(() => void stopRecording(), MAX_CLIP_MS);
     } catch {
       setMicError(t("micBlocked", lang));
+    } finally {
+      starting.current = false;
     }
   };
 
+  // After a fall the mic opens by itself: she may not be able to reach the screen.
+  const listenRef = useRef(toggleMic);
+  listenRef.current = toggleMic;
+  const heardFall = useRef<string | null>(null);
+  const askedAlert = fall.active && fall.stage === "asking" ? (fall.alert_id ?? null) : null;
+  useEffect(() => {
+    if (!askedAlert || heardFall.current === askedAlert) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      const talking = audioRef.current && !audioRef.current.paused && !audioRef.current.ended;
+      if (Date.now() - started < 5000 || (talking && Date.now() - started < 15000)) return;
+      window.clearInterval(timer);
+      heardFall.current = askedAlert;
+      if (!recRef.current) void listenRef.current();
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [askedAlert]);
+
+  const done = async (msgId: string) => {
+    await dismiss(msgId);
+    await reload();
+  };
+  const callHelp = async () => {
+    await api("/suraksha/parent/help", { method: "POST" }).catch(() => setMicError(hi ? "मदद नहीं भेज पाई। 112 पर कॉल करें।" : "Could not send. Call 112."));
+    void refresh();
+  };
+  const imOkay = async () => {
+    await send({ type: "im_okay" });
+    void reload();
+  };
   const pending = state.pending_rule;
   const answerRule = async (yes: boolean) => {
     if (!pending) return;
     await api(`/suraksha/parent/consent/${pending.id}/confirm`, { method: "POST", json: { yes } }).catch(() => undefined);
     await refresh();
   };
-
   const answerNeighbour = async (msg: ProactiveMessage, confirm: boolean) => {
-    await api(`/suraksha/escalations/${msg.data?.esc_id}/neighbour`, {
-      method: "POST",
-      json: { decision: confirm ? "confirm" : "deny" },
-    }).catch(() => undefined);
+    await api(`/suraksha/escalations/${msg.data?.esc_id}/neighbour`, { method: "POST", json: { decision: confirm ? "confirm" : "deny" } }).catch(() => undefined);
     await dismiss(msg.id);
-    await refresh();
   };
 
-  if (!unlocked) {
-    return (
-      <AppShell width="narrow" className="items-center justify-center text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-col items-center gap-7"
-        >
-          <span className="text-alert">
-            <ShieldGlyph size={56} />
-          </span>
-          <div>
-            <p className="eyebrow m-0 text-ink-faint">{t("goodMorning", lang)}</p>
-            <h1 className="display m-0 mt-3 text-[clamp(2.4rem,9vw,3.4rem)] text-ink">{state.parent_name}</h1>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-lg"
-            onClick={() => void unlock()}
-          >
-            {t("startAlly", lang)}
-          </button>
-          <p className="m-0 max-w-[26ch] text-[1.02rem] leading-relaxed text-ink-soft">{t("startHint", lang)}</p>
-        </motion.div>
-      </AppShell>
-    );
-  }
+  // Only one thing at a time, most urgent first.
+  const dueReminder = home?.reminders.find((r) => r.state === "due" && r.msg_id);
+  const question = messages.find((m) => m.kind === "neighbour_question" || m.kind === "investigation");
+  const note = messages.find((m) => !["reminder", "neighbour_question", "investigation", "stay", "peela_said", "escalation_update"].includes(m.kind));
+  const card = fall.active ? null : pending ? (
+    <Ask title={hi ? pending.description_hi : pending.description}>
+      <Big onClick={() => void answerRule(true)}>{t("yes", lang)}</Big>
+      <Big quiet onClick={() => void answerRule(false)}>{t("no", lang)}</Big>
+    </Ask>
+  ) : question?.kind === "neighbour_question" ? (
+    <Ask title={question.body}>
+      <Big onClick={() => void answerNeighbour(question, true)}>{t("yes", lang)}</Big>
+      <Big quiet onClick={() => void answerNeighbour(question, false)}>{t("no", lang)}</Big>
+    </Ask>
+  ) : question ? (
+    <Ask title={question.body}>
+      <Big
+        onClick={async () => {
+          await imOkay();
+          await dismiss(question.id);
+        }}
+      >
+        {t("imOkay", lang)}
+      </Big>
+    </Ask>
+  ) : dueReminder ? (
+    <Ask title={dueReminder.text}>
+      <Big onClick={() => void done(dueReminder.msg_id!)}>{t("done", lang)}</Big>
+    </Ask>
+  ) : note ? (
+    <Ask title={note.body} from={note.kind === "family_note" ? String(note.data?.from_name ?? "") : undefined}>
+      <Big quiet onClick={() => speak(note.body)}>{hi ? "फिर सुनाओ" : "Say again"}</Big>
+      <Big onClick={() => void done(note.id)}>{t("okay", lang)}</Big>
+    </Ask>
+  ) : null;
+
+  const said = lastSay ?? [...state.transcript].reverse().find((turn) => turn.speaker === "ally")?.text;
+  const next = home?.reminders.find((r) => r.state === "upcoming");
+  const micLabel = recording ? t("listening", lang) : busy ? t("thinking", lang) : speaking ? (hi ? "बोल रही हूँ…" : "Speaking…") : hi ? "दबाकर बोलिए" : "Tap and speak";
 
   return (
-    <AppShell width="narrow">
-      <AppHeader
-        label={`${state.parent_name} · Suraksha`}
-        live={connected}
-        liveText={["Suraksha is here", "Reconnecting…"]}
-        actions={
-          <PillLink href="/parent/privacy">
-            <Eye size={13} />
-            {t("privacy", lang)}
-          </PillLink>
-        }
-      />
+    <main className="mx-auto flex min-h-[calc(100dvh-3.25rem)] max-w-xl flex-col gap-3 px-4 pb-4 pt-4">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="m-0 text-[2rem] font-semibold text-ink">{hi ? `नमस्ते ${home?.name ?? "आंटी"}` : `Hello ${state.parent_name}`}</h1>
+        <button type="button" className="btn btn-ghost btn-lg" onClick={() => setMore(!more)}>
+          {more ? (hi ? "← वापस" : "← Back") : hi ? "और" : "More"}
+        </button>
+      </header>
 
-      {(lastError || micError) && (
-        <Banner tone="alert">
-          <span className="text-[1.02rem] leading-snug">{micError || lastError}</span>
-        </Banner>
-      )}
-
+      {(lastError || micError) && <p className="panel m-0 bg-alert-wash! p-4 text-[1.3rem] text-alert">{micError || lastError}</p>}
       {blockedAudio && (
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          onClick={() => play(blockedAudio)}
-        >
-          <Speaker size={18} />
+        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => play(blockedAudio)}>
           {t("tapToHear", lang)}
         </button>
       )}
+      {fall.active && <FallStatusCard card={fall} lang={lang} listening={recording} onOkay={() => void imOkay()} />}
+      {card}
 
-      <AnimatePresence initial={false}>
-        {messages.map((msg) => (
-          <MessageCard
-            key={msg.id}
-            msg={msg}
-            lang={lang}
-            onDismiss={() => void dismiss(msg.id)}
-            onOkay={async () => {
-              await send({ type: "im_okay" });
-              await dismiss(msg.id);
+      {more ? (
+        <div className="flex flex-col gap-4">
+          {home && <TabletHome data={home} lang={lang} onDone={(id) => void done(id)} onSpeak={speak} />}
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!text.trim()) return;
+              void send({ type: "parent_text", text: text.trim() }).then(reload);
+              setText("");
+              setMore(false);
             }}
-            onNeighbour={(yes) => void answerNeighbour(msg, yes)}
-          />
-        ))}
-
-        {pending && (
-          <motion.section
-            key="pending-rule"
-            layout
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="panel p-5"
           >
-            <p className="eyebrow m-0 flex items-center gap-2 text-alert">
-              <ShieldGlyph size={15} />
-              {t("yourRules", lang)}
-            </p>
-            <p className="m-0 mt-3 text-[1.4rem] leading-snug text-ink">
-              {lang === "hi-IN" ? pending.description_hi : pending.description}
-            </p>
-            <p className="m-0 mt-2 text-[1.05rem] text-ink-soft">{t("confirmRule", lang)}</p>
-            <div className="mt-5 flex gap-3">
-              <BigButton tone="primary" onClick={() => void answerRule(true)} icon={<Check size={20} />}>
-                {t("yes", lang)}
-              </BigButton>
-              <BigButton tone="quiet" onClick={() => void answerRule(false)} icon={<Cross size={20} />}>
-                {t("no", lang)}
-              </BigButton>
-            </div>
-          </motion.section>
-        )}
-      </AnimatePresence>
-
-      <section className="panel flex min-h-[38vh] flex-1 flex-col gap-3 p-5">
-        <div className="thin-scroll flex flex-1 flex-col gap-3 overflow-auto">
-          {state.transcript.length === 0 && (
-            <p className="m-0 my-auto text-center text-[1.05rem] text-ink-faint">
-              {lang === "hi-IN" ? "जो मन में हो, कहिए।" : "Say whatever's on your mind."}
-            </p>
+            <input className="field field-lg flex-1" placeholder={t("typeHere", lang)} value={text} onChange={(e) => setText(e.target.value)} />
+            <button type="submit" className="btn btn-ghost">{t("send", lang)}</button>
+          </form>
+          <a className="btn btn-ghost btn-lg btn-block no-underline" href="/parent/privacy">
+            {hi ? "मेरी प्राइवेसी" : "My privacy"}
+          </a>
+          {home && (
+            <TabletSetup
+              setup={home.setup}
+              lang={lang}
+              onNeighbour={(id) => void api("/suraksha/parent/setup", { method: "POST", json: { fall_neighbour: id } }).then(reload)}
+            />
           )}
-          {state.transcript.map((turn, i) => (
-            <motion.div
-              key={`${turn.at}-${i}`}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35 }}
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 py-2">
+            <button
+              type="button"
+              aria-label={micLabel}
+              onClick={() => void toggleMic()}
               className={cn(
-                "bubble text-[1.28rem] leading-snug",
-                turn.speaker === "ally" ? "bubble-ai" : "bubble-user",
+                "mic flex h-48 w-48 cursor-pointer items-center justify-center rounded-full text-white",
+                recording ? "animate-pulse bg-alert" : "bg-ink",
+                busy && !recording && "opacity-60",
               )}
             >
-              {turn.text}
-            </motion.div>
-          ))}
-          {busy && (
-            <span className="flex items-center gap-2 self-start px-1 text-[1rem] text-ink-faint">
-              <Dots /> {t("thinking", lang)}
-            </span>
-          )}
-          <div ref={endRef} />
-        </div>
-      </section>
-
-      <div className="flex flex-col gap-3 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
-        <button
-          type="button"
-          onClick={() => void toggleMic()}
-          disabled={busy && !recording}
-          className={cn(
-            "btn btn-block btn-lg relative overflow-hidden",
-            recording ? "btn-alert" : "btn-primary",
-          )}
-        >
-          {recording && <span className="absolute inset-0 animate-pulse bg-white/10" aria-hidden />}
-          <Mic size={26} />
-          {recording ? t("listening", lang) : t("talk", lang)}
-        </button>
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!text.trim()) return;
-            void send({ type: "parent_text", text: text.trim() });
-            setText("");
-          }}
-        >
-          <input
-            className="field field-lg flex-1"
-            placeholder={t("typeHere", lang)}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
+              <Mic size={96} />
+            </button>
+            <p className="m-0 text-[1.8rem] font-semibold text-ink" aria-live="polite">{micLabel}</p>
+            {said && !fall.active && !card && <p className="m-0 text-center text-[1.5rem] leading-snug text-ink-soft">{said}</p>}
+          </div>
           <button
-            type="submit"
-            className="btn btn-ghost"
-            disabled={busy}
+            type="button"
+            className="btn btn-ghost btn-lg btn-block"
+            onClick={() => void api("/suraksha/parent/sleep", { method: "POST" }).then(() => speak(hi ? "शुभ रात्रि आंटी।" : "Good night, Aunty."))}
           >
-            {t("send", lang)}
+            {hi ? "सोने जा रही हूँ" : "Good night"}
           </button>
-        </form>
-      </div>
-    </AppShell>
-  );
-}
-
-function Dots() {
-  return (
-    <span className="flex gap-1">
-      {[0, 1, 2].map((i) => (
-        <motion.span
-          key={i}
-          className="h-1.5 w-1.5 rounded-full bg-ink-faint"
-          animate={{ opacity: [0.25, 1, 0.25] }}
-          transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.18 }}
-        />
-      ))}
-    </span>
-  );
-}
-
-function BigButton({
-  children,
-  onClick,
-  tone,
-  icon,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  tone: "primary" | "quiet";
-  icon?: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "btn flex-1",
-        tone === "primary" ? "btn-primary" : "btn-ghost",
+          {home?.steps && (
+            <section className="panel p-4 text-center text-[1.15rem]">
+              <StepsBar {...home.steps} who="You" hi={hi} />
+            </section>
+          )}
+          {next && (
+            <p className="panel m-0 p-4 text-center text-[1.3rem] text-ink">
+              {hi ? "अगली याद: " : "Next: "}
+              {next.text} · {next.when}
+            </p>
+          )}
+        </>
       )}
-    >
-      {icon}
+
+      <button type="button" className="btn btn-alert btn-lg btn-block min-h-20 text-[1.8rem]!" onClick={() => void callHelp()}>
+        {hi ? "मदद चाहिए" : "I need help"}
+      </button>
+    </main>
+  );
+}
+
+function Ask({ title, from, children }: { title: string; from?: string; children: React.ReactNode }) {
+  return (
+    <section className="panel bg-warn-wash! p-5" aria-live="polite">
+      {from && <p className="m-0 text-[1.2rem] text-ink-soft">{from}</p>}
+      <p className="m-0 mt-1 text-[1.9rem] font-semibold leading-snug text-ink">{title}</p>
+      <div className="mt-4 flex gap-3">{children}</div>
+    </section>
+  );
+}
+
+function Big({ children, onClick, quiet }: { children: React.ReactNode; onClick: () => void; quiet?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} className={cn("btn btn-lg min-h-16 flex-1 text-[1.5rem]!", quiet ? "btn-ghost" : "btn-primary")}>
       {children}
     </button>
-  );
-}
-
-function MessageCard({
-  msg,
-  lang,
-  onDismiss,
-  onOkay,
-  onNeighbour,
-}: {
-  msg: ProactiveMessage;
-  lang: SurakshaLanguage;
-  onDismiss: () => void;
-  onOkay: () => void;
-  onNeighbour: (yes: boolean) => void;
-}) {
-  const Icon = MESSAGE_ICONS[msg.kind] ?? MESSAGE_ICONS.family_update;
-  const label =
-    msg.kind === "morning"
-      ? t("goodMorning", lang)
-      : msg.kind === "reminder"
-        ? t("reminder", lang)
-        : msg.kind === "investigation"
-          ? t("checkingIn", lang)
-          : msg.kind === "neighbour_question"
-            ? t("question", lang)
-            : msg.kind === "family_note"
-              ? t("noteFromFamily", lang)
-              : t("update", lang);
-  const asking = msg.kind === "investigation" || msg.kind === "neighbour_question";
-  return (
-    <motion.section
-      layout
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: 24 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className={cn("panel p-5", asking ? "border-warn/45 bg-warn-wash" : "")}
-      aria-live="polite"
-    >
-      <p className={cn("eyebrow m-0 flex items-center gap-2", asking ? "text-warn" : "text-ink-faint")}>
-        <Icon size={15} />
-        {label}
-      </p>
-      <p className="m-0 mt-3 text-[1.5rem] leading-snug text-ink">{msg.body}</p>
-      <div className="mt-5 flex gap-3">
-        {msg.kind === "investigation" && (
-          <BigButton tone="primary" onClick={onOkay} icon={<Check size={20} />}>
-            {t("imOkay", lang)}
-          </BigButton>
-        )}
-        {msg.kind === "neighbour_question" ? (
-          <>
-            <BigButton tone="primary" onClick={() => onNeighbour(true)} icon={<Check size={20} />}>
-              {t("yes", lang)}
-            </BigButton>
-            <BigButton tone="quiet" onClick={() => onNeighbour(false)} icon={<Cross size={20} />}>
-              {t("no", lang)}
-            </BigButton>
-          </>
-        ) : (
-          <BigButton tone="quiet" onClick={onDismiss}>
-            {msg.kind === "reminder" ? t("done", lang) : t("okay", lang)}
-          </BigButton>
-        )}
-      </div>
-    </motion.section>
   );
 }

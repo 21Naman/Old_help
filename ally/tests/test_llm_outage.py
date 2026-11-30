@@ -12,7 +12,7 @@ from scoring import judge
 @pytest.fixture
 def judge_down(monkeypatch):
     async def boom(**_kwargs):
-        raise LLMError("Ally is having trouble thinking right now.", detail="bedrock down")
+        raise LLMError("Suraksha is having trouble thinking right now.", detail="bedrock down")
 
     monkeypatch.setattr(judge, "judge", boom)
 
@@ -42,7 +42,7 @@ async def test_parent_says_unwell_escalates_even_without_the_judge(seeded, repo,
 
 async def test_companion_outage_surfaces_as_error(seeded, repo, monkeypatch):
     async def boom(*_args, **_kwargs):
-        raise LLMError("Ally is having trouble thinking right now.", detail="bedrock down")
+        raise LLMError("Suraksha is having trouble thinking right now.", detail="bedrock down")
 
     monkeypatch.setattr(companion, "respond", boom)
     with pytest.raises(LLMError):  # the API turns this into a visible 503, never a fake reply

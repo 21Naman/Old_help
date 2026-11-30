@@ -21,7 +21,9 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.rakshak.phone.MainActivity
 import com.rakshak.phone.R
+import com.rakshak.phone.data.AllyHttp
 import com.rakshak.phone.data.PhoneStatus
+import com.rakshak.phone.data.Settings
 import com.rakshak.phone.detect.FallDetector
 import com.rakshak.phone.detect.StepTracker
 import com.rakshak.phone.detect.WakeDetector
@@ -35,7 +37,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Foreground service that keeps the phone's sensors running: fall detection, first movement /
- * first unlock of the day (wake), and today's steps (activity, every [ACTIVITY_INTERVAL_MS]).
+ * first unlock of the day (wake), and today's steps (sent with each heartbeat).
  */
 class SensorService : Service() {
 
@@ -83,10 +85,11 @@ class SensorService : Service() {
 
         fallDetector = FallDetector(this) { onFall() }
         wakeDetector = WakeDetector(this) { onWake("first movement") }
-        stepTracker = StepTracker(this)
+        stepTracker = StepTracker(this) { PhoneStatus.setSteps(it) }
         fallDetector.start()
         wakeDetector.start()
-        val hasSteps = stepTracker.start()
+        stepTracker.start()
+        PhoneStatus.setSteps(stepTracker.stepsToday())
 
         ContextCompat.registerReceiver(
             this,
@@ -95,14 +98,13 @@ class SensorService : Service() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
-        if (hasSteps) {
-            scope.launch {
-                while (isActive) {
-                    delay(ACTIVITY_INTERVAL_MS)
-                    stepTracker.stepsToday()?.takeIf { it > 0 }?.let {
-                        PhoneStatus.send(this@SensorService, "activity", steps = it)
-                    }
-                }
+        // "I am still here", with today's steps: the family is told when these stop. Sent quietly,
+        // so the app's "last event" keeps showing what she did.
+        scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                val s = Settings.load(this@SensorService)
+                if (s.isComplete) AllyHttp(s.apiUrl, s.deviceKey).postWatch("heartbeat", stepTracker.stepsToday())
+                delay(HEARTBEAT_INTERVAL_MS)
             }
         }
 
@@ -195,7 +197,7 @@ class SensorService : Service() {
         private const val CHANNEL_ALERTS = "alerts"
         private const val ONGOING_ID = 1
         private const val ALERT_ID = 2
-        private const val ACTIVITY_INTERVAL_MS = 30 * 60_000L
+        private const val HEARTBEAT_INTERVAL_MS = 60_000L
         private const val REARM_AFTER_MS = 20_000L
 
         /** A health-type foreground service needs ACTIVITY_RECOGNITION first (Android 10+). */

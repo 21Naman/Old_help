@@ -35,7 +35,7 @@ const SCRIPT: Beat[] = [
 
 const RISK_STYLE = {
   green: { label: "Quiet", cls: "sev-low" },
-  amber: { label: "Ask Amma", cls: "sev-med" },
+  amber: { label: "Ask Aunty", cls: "sev-med" },
   red: { label: "Call Rahul", cls: "sev-high" },
 } as const;
 
@@ -99,7 +99,7 @@ export function HeroCall() {
       <div className="seal-meta">
         <div>
           <span className="k">Patient</span>
-          <span className="v">Amma</span>
+          <span className="v">Aunty</span>
         </div>
         <div>
           <span className="k">Place</span>
@@ -134,7 +134,7 @@ export function HeroCall() {
               className={`seal-bubble is-${beat.speaker}`}
             >
               <span className="eyebrow-sm">
-                {beat.speaker === "ai" ? "Suraksha" : "Amma"}
+                {beat.speaker === "ai" ? "Suraksha" : "Aunty"}
               </span>
               <p>{beat.text}</p>
             </motion.div>
@@ -156,7 +156,7 @@ export function HeroCall() {
 
       <footer className="seal-footer">
         <div className="seal-hops">
-          {["Quiet", "Ask Amma", "Family"].map((hop, i) => {
+          {["Quiet", "Ask Aunty", "Family"].map((hop, i) => {
             const level = risk === "red" ? 2 : risk === "amber" ? 1 : risk === "green" ? 0 : -1;
             const on = i <= level;
             return (

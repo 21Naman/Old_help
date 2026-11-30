@@ -304,7 +304,7 @@ export function WardstoneOverlay({
                       <span className="wardstone-chip">tier 1 · ask_parent_first</span>
                       <p className="wardstone-end-line">
                         No one was called. Nothing was shared. The only trace is a
-                        line in the log Amma can read herself.
+                        line in the log Aunty can read herself.
                       </p>
                       <p className="wardstone-end-quote">
                         “Most days, Suraksha says nothing at all.”

@@ -13,7 +13,7 @@ orchestrator.ws=wss://xxxxxxxx.execute-api.us-east-1.amazonaws.com/care
 ## Legacy .../ws URLs are rewritten to /care by the watch client.
 ## After changing this file: Gradle sync + rebuild/reinstall the APK.
 
-## ---- Ally (deployed API) ----
-## HTTPS URL from `cdk deploy` output ApiUrl, and the device key printed by ally/scripts/put_secrets.py
-## ally.api=https://xxxxxxxx.execute-api.us-east-1.amazonaws.com
+## ---- Suraksha backend (what the fall flow uses) ----
+## Your Render URL (or http://LAN-IP:8002), and the ALLY_DEVICE_KEY set on that server.
+## ally.api=https://suraksha-api.onrender.com
 ## ally.deviceKey=paste-device-key-here

@@ -8,8 +8,10 @@ server dedupes wake and fall events.
 | Event      | When                                                                 |
 |------------|----------------------------------------------------------------------|
 | `wake`     | First movement after stillness, or the first unlock of the day. Sent once per local day; if it can't be delivered, the next trigger tries again |
-| `fall`     | Accelerometer fall/hard-drop pattern (same thresholds as the watch), or the **Help** button |
+| `fall`     | Accelerometer fall/hard-drop pattern (same thresholds as the watch). Suraksha asks if she is okay first |
+| `help`     | The **Help** button. No question: red, and family is asked straight away                              |
 | `im_okay`  | The **I'm okay** button                                              |
+| `heartbeat` | Every minute while protection is on, so the family is told when the phone goes quiet          |
 | `activity` | Every 30 min with today's steps (`TYPE_STEP_COUNTER`), when there are any |
 
 Body: `{"kind": "...", "steps"?: 1234, "source": "phone"}`. Header: `X-Ally-Device-Key`.

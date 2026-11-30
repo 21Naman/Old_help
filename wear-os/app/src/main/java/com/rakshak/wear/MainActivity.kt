@@ -16,11 +16,11 @@ class MainActivity : ComponentActivity() {
     private val viewModel: RakshakViewModel by viewModels()
 
     private val permissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { /* no-op */ }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { CareService.start(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Keep screen awake during check-in / SOS conversation
+        // Keep the screen awake so the alert and its buttons stay visible
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val perms = mutableListOf(
@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             perms += "android.permission.HIGH_SAMPLING_RATE_SENSORS"
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms += Manifest.permission.POST_NOTIFICATIONS
+        }
         permissionLauncher.launch(perms.toTypedArray())
         viewModel.connect()
 
@@ -40,12 +43,16 @@ class MainActivity : ComponentActivity() {
             val state by viewModel.uiState.collectAsState()
             RakshakWatchScreen(
                 state = state,
-                onCheckIn = { viewModel.startCheckIn() },
-                onStartMic = { viewModel.startMicCapture() },
-                onStopMic = { viewModel.stopMicCapture() },
-                onSimulateFall = { viewModel.triggerFallManually() },
-                onImOkay = { viewModel.imOkay() },
+                onHelp = viewModel::help,
+                onImOkay = viewModel::imOkay,
+                onMic = viewModel::mic,
+                onTestFall = viewModel::onFall,
             )
         }
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) CareService.stop(this)
+        super.onDestroy()
     }
 }

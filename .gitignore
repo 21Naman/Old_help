@@ -44,6 +44,10 @@ infra/cdk-outputs.json
 */public/world/nether.mp3
 */public/world/level2.mp3
 
+# Google service account keys
+*google-key*.json
+*service-account*.json
+
 # Local SQLite database
 ally/ally.db
 ally/ally.db-*

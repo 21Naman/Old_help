@@ -25,7 +25,7 @@ async def main() -> int:
         (
             "morning",
             "Write a warm morning greeting in Hindi (Devanagari), at most three sentences, only using the facts.",
-            '{"name": "Amma", "reminders_today": ["BP tablet after breakfast"]}',
+            '{"name": "Aunty", "reminders_today": ["BP tablet after breakfast"]}',
             MorningCheckin,
         ),
         (
@@ -37,7 +37,7 @@ async def main() -> int:
         (
             "evidence",
             "Answer only from records. No records were returned, so say you are not sure.",
-            "Did Amma take her tablet?",
+            "Did Aunty take her tablet?",
             EvidenceAnswer,
         ),
     ]

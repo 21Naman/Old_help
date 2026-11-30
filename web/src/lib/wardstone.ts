@@ -106,7 +106,7 @@ export const OKAY_STEPS: RailStep[] = [
   {
     id: "audit",
     call: "consent audit log",
-    note: "The only trace is a line Amma can read herself, on her own privacy screen.",
+    note: "The only trace is a line Aunty can read herself, on her own privacy screen.",
     source: "ally/policy/hook.py · ConsentGuard",
   },
 ];
@@ -153,7 +153,7 @@ export const ESCALATION_STEPS: RailStep[] = [
     id: "cedar",
     skipped: true,
     call: "ask_parent_neighbour() → contact_neighbour()",
-    note: "Not reached this time. Had both children stayed quiet, Suraksha would ask Amma about the neighbour first — and wake her only if Amma's own Cedar rule allows it.",
+    note: "Not reached this time. Had both children stayed quiet, Suraksha would ask Aunty about the neighbour first — and wake her only if Aunty's own Cedar rule allows it.",
     source: "ally/policy/consent.py",
   },
   {

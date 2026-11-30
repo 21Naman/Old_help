@@ -50,5 +50,5 @@ def verify(token: str) -> dict[str, Any]:
     except Exception as exc:
         raise Forbidden("This reply link is not valid.", detail=repr(exc)) from exc
     if int(body.get("x", 0)) < time.time():
-        raise Forbidden("This reply link has expired. Open Ally to see the latest.")
+        raise Forbidden("This reply link has expired. Open Suraksha to see the latest.")
     return {"parent_id": body["p"], "esc_id": body["e"], "contact": body["c"], "token_version": int(body["v"])}

@@ -26,6 +26,10 @@ def _b(key: str) -> bool:
 
 
 PARENT_ID = _s("ALLY_PARENT_ID", "amma")
+# Demo switch: the old "she said she's okay, so close it" behaviour (bible v5 Naive mode).
+NAIVE_MODE = _b("SURAKSHA_NAIVE_MODE")
+# Demo: a judge types this code on /join and becomes Priya. Empty = /join sign-in is off.
+DEMO_JOIN_CODE = _s("SURAKSHA_DEMO_JOIN_CODE")
 HOST = _s("ALLY_HOST", "0.0.0.0")
 PORT = _i("PORT", _i("ALLY_PORT", 8002))  # Render sets PORT
 TZ = _s("ALLY_TZ", "Asia/Kolkata")
@@ -34,9 +38,9 @@ TZ = _s("ALLY_TZ", "Asia/Kolkata")
 DATABASE_URL = _s("DATABASE_URL", f"sqlite:///{ALLY_ROOT / 'ally.db'}")
 
 # Any LiteLLM model id. Keys come from the provider's own env var (GROQ_API_KEY, GEMINI_API_KEY).
-LLM_MODEL = _s("LLM_MODEL", "groq/llama-3.3-70b-versatile")
+LLM_MODEL = _s("LLM_MODEL", "gemini/gemini-3.5-flash-lite")
 # A second provider. A turn that fails on the primary is re-run here before Ally reports llm_unavailable.
-LLM_FALLBACK_MODEL = _s("LLM_FALLBACK_MODEL", "gemini/gemini-2.5-flash")
+LLM_FALLBACK_MODEL = _s("LLM_FALLBACK_MODEL", "groq/qwen/qwen3.8-27b")
 LLM_MAX_TOKENS = _i("LLM_MAX_TOKENS", 800)
 LLM_TIMEOUT_S = _i("LLM_TIMEOUT_S", 25)
 
@@ -76,7 +80,10 @@ CORS_ORIGINS = [
 # Dev-only conveniences (reset endpoint, header-based identity). Never set on the deployed stack.
 DEV_TOOLS = _b("ALLY_DEV_TOOLS")
 
+PHONE_SILENT_MIN = _i("PHONE_SILENT_MIN", 10)  # no word from her phone for this long: say so
 ESCALATION_CONTACT_TIMEOUT = _i("ESCALATION_CONTACT_TIMEOUT", 180)
+# PEELA: how long the nearest child has to say "Spoke to her" before it turns red (bible v5 L4).
+PEELA_TIMEOUT_S = _i("PEELA_TIMEOUT_S", 600)
 INVESTIGATION_WINDOW_MIN = _i("INVESTIGATION_WINDOW_MIN", 15)
 # A possible fall is asked about first, but waits far less before involving family.
 FALL_WINDOW_MIN = _i("FALL_WINDOW_MIN", 2)

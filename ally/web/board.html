@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suraksha · Live board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Syne:wght@800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #fff; --ink: #1d1b18; --muted: #6b655c; --line: #e4ddd2;
+    --hara: #2f7d4f; --peela: #b7860b; --laal: #b3261e; --grey: #6b6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 18px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  .bar { display: flex; align-items: center; gap: 12px; padding: 16px 28px; border-bottom: 1px solid var(--line); background: var(--card); }
+  .bar h1 { font-size: 22px; margin: 0 auto 0 0; }
+  .bar h1 small { color: var(--muted); font-weight: 400; font-size: 16px; margin-left: 8px; }
+  .switch { font: inherit; font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+  .switch.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .switch.warn.on { background: var(--peela); border-color: var(--peela); }
+  .replay { background: var(--laal); color: #fff; border-color: var(--laal); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 24px; padding: 24px 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .tier { display: inline-block; font-weight: 800; font-size: 22px; letter-spacing: .1em; padding: 8px 18px; border-radius: 999px; color: #fff; background: var(--grey); }
+  .HARA { background: var(--hara); } .PEELA { background: var(--peela); } .LAAL { background: var(--laal); } .GREY { background: var(--grey); }
+  h2 { font-size: 34px; line-height: 1.2; margin: 18px 0 8px; }
+  .sub { color: var(--muted); font-size: 20px; margin: 0; }
+  .votes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
+  .vote { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .vote b { display: block; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .vote span { font-size: 24px; font-weight: 700; }
+  .up { color: var(--hara); } .down { color: var(--laal); } .abstain { color: var(--grey); }
+  .flags { margin-top: 14px; color: var(--laal); font-weight: 600; }
+  .esc { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 20px; }
+  .floor { color: var(--laal); font-weight: 700; }
+  .tl { list-style: none; margin: 0; padding: 0; max-height: calc(100vh - 170px); overflow: auto; }
+  .tl li { display: grid; grid-template-columns: 56px 92px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .tl li.fresh { animation: in .35s ease; }
+  .tl time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .lane { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 6px; align-self: start; text-align: center; }
+  .l-watch { background: #e6eef7; color: #24527a; } .l-amma { background: #f7e9e0; color: #8a3f12; }
+  .l-ally { background: #ecebf7; color: #3f3a8a; } .l-message { background: #e8f3ec; color: #2f6b45; }
+  .l-escalation { background: #f8e4e2; color: #8f1f19; }
+  .tl .to { color: var(--muted); }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  input, .go { font: inherit; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+  .go { background: var(--ink); color: #fff; border: 0; cursor: pointer; }
+  .err { color: var(--laal); }
+  .empty { color: var(--muted); }
+  /* app theme (web/src/app/globals.css) */
+  :root {
+    --bg: oklch(0.98 0.012 85); --card: oklch(1 0 0); --ink: oklch(0.26 0.032 42); --muted: oklch(0.48 0.03 45);
+    --line: oklch(0.88 0.018 72); --hara: oklch(0.57 0.13 155); --peela: oklch(0.7 0.15 66); --laal: oklch(0.56 0.2 27);
+    --grey: oklch(0.64 0.022 50); --accent: oklch(0.26 0.032 42);
+  }
+  body { font-family: "Instrument Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif; font-weight: 500;
+    background: radial-gradient(oklch(0.26 0.032 42 / 0.07) 1px, transparent 1px) 0 0 / 22px 22px, var(--bg); -webkit-font-smoothing: antialiased; }
+  h1, h2 { font-family: "Syne", "Instrument Sans", "Noto Sans Devanagari", sans-serif; font-weight: 800; letter-spacing: -0.03em; }
+  .tier, .vote b, .lane, time { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .card { border-radius: 14px; box-shadow: 0 1px 2px oklch(0.26 0.032 42 / 0.03), 0 12px 32px -20px oklch(0.26 0.032 42 / 0.14); }
+  button.primary, button.secondary, button[data-min], .go { border-radius: 2px; }
+  button.primary:hover, .go:hover { background: var(--laal); }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Suraksha <small id="mode">live</small></h1>
+  <button class="switch warn" id="naive" title="Old behaviour: 'I'm okay' closes the alert">Naive mode</button>
+  <button class="switch" id="ai" title="Answer with keyword rules only, no model">AI off</button>
+  <button class="switch replay" id="replay">▶ Replay last fall</button>
+</div>
+<div id="app"></div>
+<script>
+const API = location.pathname.replace(/\/board\/?$/, "");
+const KEY = "suraksha_board_token";
+let token = localStorage.getItem(KEY);
+let live = null, timeline = null, replaying = false, lastKey = "";
+
+const nm = id => (live && live.names && live.names[id]) || id;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function call(method, path, body) {
+  const res = await fetch(API + path, {
+    method, headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { localStorage.removeItem(KEY); token = null; signIn(); throw new Error("Sign in again."); }
+  if (!res.ok) throw new Error(data.message || data.detail || "Something went wrong.");
+  return data;
+}
+
+function signIn(msg = "") {
+  document.getElementById("app").innerHTML = `<div class="grid"><div class="card">
+    <h2>Open the board</h2><p class="sub">Type the demo code.</p>
+    <p><input id="code" placeholder="Demo code" autocomplete="off"> <button class="go" id="go">Open</button></p>
+    <p class="err">${esc(msg)}</p></div></div>`;
+  document.getElementById("go").onclick = async () => {
+    try {
+      const out = await call("POST", "/demo/join", { code: document.getElementById("code").value, member: "rahul" });
+      token = out.token; localStorage.setItem(KEY, token); refresh();
+    } catch (e) { signIn(e.message); }
+  };
+}
+
+const VOTES = { words: "Her words", height: "Off the floor", movement: "Walking", voice: "Her voice" };
+
+function headline(f, e, name) {
+  if (!f) return ["All quiet", "Waiting for the watch."];
+  if (e && e.status === "accepted") return [`${nm(e.responder)} is going to ${name}`, e.eta_at ? `ETA ${new Date(e.eta_at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}, from their own estimate` : "No ETA given, so none is shown"];
+  if (f.status === "resolved" && f.tier === "HARA") return [`${name} said she's okay, and her body agrees`, "Up off the floor and moving. Closed."];
+  if (f.status === "resolved" && !f.tier) return [`${name} said she's okay`, "Closed on her word alone."];
+  if (f.status === "resolved") return ["Resolved", ""];
+  if (f.tier === "PEELA") return [`She says she's fine. Her body doesn't confirm it yet.`, `Believed out loud. ${nm(f.peela_member)} asked to give her a call, no health detail.`];
+  if (f.tier === "LAAL") return [f.help_pressed ? `${name} pressed Help` : `${name} needs someone with her`, e ? `Asking ${nm(e.current_contact) || "…"}${(e.parallel || []).length ? " and " + e.parallel.map(nm).join(", ") + " together" : ""}` : "Starting the call chain"];
+  if (f.tier === "GREY") return ["The watch can't tell", "Dropped, spun or off the wrist. Not treated as a fall."];
+  return [`The watch noticed a possible fall`, `Asking ${name} how she is`];
+}
+
+function leftPanel(f, e, name) {
+  const [h, sub] = headline(f, e, name);
+  const tier = f && f.tier ? f.tier : (f ? "ASKING" : "QUIET");
+  return `<div class="card">
+    <span class="tier ${esc(f && f.tier || (f ? "GREY" : "HARA"))}">${esc(tier)}</span>
+    <h2>${esc(h)}</h2><p class="sub">${esc(sub)}</p>
+    ${f && f.votes ? `<div class="votes">${Object.entries(VOTES).map(([k, n]) => {
+      const v = f.votes[k] || "abstain";
+      return `<div class="vote"><b>${n}</b><span class="${esc(v)}">${v === "abstain" ? "no reading" : esc(v)}</span></div>`;
+    }).join("")}</div>` : ""}
+    ${f && f.flags && f.flags.length ? `<div class="flags">Concern: ${f.flags.map(esc).join(", ")}</div>` : ""}
+    ${e && e.still_on_floor ? `<div class="esc floor">Her watch says she's still on the floor.</div>` : ""}
+  </div>`;
+}
+
+function line(item, t0, ref, fresh) {
+  const secs = Math.max(0, Math.round((new Date(item.at) - t0) / 1000));
+  const t = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  const d = item.detail || {};
+  let text;
+  if (item.lane === "watch") {
+    text = {
+      fall: "Possible fall",
+      im_okay: "Aunty pressed “I'm OK”",
+      drop: "Watch dropped, not a fall",
+      getup_ref: `Height before the fall recorded${d.charging ? " (on charger)" : ""}`,
+      getup_sample: ref && d.p_hpa != null
+        ? `${d.p_hpa - ref > 0.03 ? "Still low, near the floor" : "Back at standing height"} (${(d.p_hpa - ref >= 0 ? "+" : "") + (d.p_hpa - ref).toFixed(2)} hPa)${d.steps != null ? `, ${d.steps} steps` : ""}`
+        : `Reading${d.steps != null ? `: ${d.steps} steps` : ""}`,
+    }[item.what] || item.what;
+  } else if (item.lane === "amma") text = `“${item.what}”`;
+  else if (item.lane === "ally") text = `“${item.what}”`;
+  else if (item.lane === "message") text = `<span class="to">→ ${esc(item.to === "parent" ? "Aunty" : nm(item.to))}:</span> ${esc(item.body)}`;
+  else text = `${item.what}${d.by ? " · " + nm(d.by) : ""}${d.decision ? " · " + d.decision : ""}${d.contact ? " · " + d.contact : ""}`;
+  const safe = item.lane === "message" ? text : esc(text);
+  return `<li class="${fresh ? "fresh" : ""}"><time>${t}</time><span class="lane l-${esc(item.lane)}">${esc(item.lane === "ally" ? "suraksha" : item.lane)}</span><span>${safe}</span></li>`;
+}
+
+function rightPanel(items, fall) {
+  if (!fall) return `<div class="card"><p class="empty">No fall yet.</p></div>`;
+  const t0 = new Date(fall.created_at);
+  const refItem = (timeline.items || []).find(i => i.what === "getup_ref");
+  const ref = refItem && refItem.detail ? refItem.detail.p_ref_hpa : null;
+  return `<div class="card"><ul class="tl" id="tl">${items.map((i, n) => line(i, t0, ref, replaying && n === items.length - 1)).join("")}</ul></div>`;
+}
+
+function draw(items, fallView, escView) {
+  const name = live ? live.parent_name : "Aunty";
+  document.getElementById("app").innerHTML = `<div class="grid">${leftPanel(fallView, escView, name)}${rightPanel(items, timeline && timeline.fall)}</div>`;
+  const tl = document.getElementById("tl"); if (tl) tl.scrollTop = tl.scrollHeight;
+  document.getElementById("naive").classList.toggle("on", !!(live && live.naive_mode));
+  document.getElementById("ai").classList.toggle("on", !!(live && live.ai_off));
+  document.getElementById("mode").textContent = replaying ? "replay" : "live";
+}
+
+async function refresh() {
+  if (!token || replaying) return;
+  try {
+    [live, timeline] = await Promise.all([call("GET", "/live"), call("GET", "/demo/timeline")]);
+    const key = JSON.stringify([live, timeline]);
+    if (key === lastKey) return;  // nothing new: don't redraw (no flicker on the projector)
+    lastKey = key;
+    draw(timeline.items, live.fall, live.escalation);
+  } catch (_) { /* keep the last screen */ }
+}
+
+async function replay() {
+  if (!timeline || !timeline.fall || replaying) return;
+  replaying = true;
+  const all = timeline.items;
+  const asking = { ...live.fall, tier: null, votes: null, flags: null, status: "investigating" };
+  const answered = all.findIndex(x => x.lane === "amma" || x.what === "im_okay");
+  for (let i = 1; i <= all.length; i++) {
+    const shown = all.slice(0, i);
+    const decided = answered >= 0 && i > answered + 1;  // after her answer and Ally's reply
+    draw(shown, decided ? live.fall : asking, decided && i === all.length ? live.escalation : null);
+    await new Promise(r => setTimeout(r, 1100));
+  }
+  replaying = false;
+  lastKey = "";
+  refresh();
+}
+
+async function toggle(field) {
+  const body = field === "naive" ? { naive: !live.naive_mode } : { ai_off: !live.ai_off };
+  try { await call("POST", "/demo/switches", body); lastKey = ""; refresh(); } catch (e) { alert(e.message); }
+}
+
+document.getElementById("naive").onclick = () => toggle("naive");
+document.getElementById("ai").onclick = () => toggle("ai");
+document.getElementById("replay").onclick = replay;
+
+if (token) refresh(); else signIn();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
