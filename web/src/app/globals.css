@@ -2,6 +2,13 @@
 
 /* Suraksha — warm, quiet, not clinical. Light mode only. */
 :root {
+  --font-carved: "Cinzel";
+  --font-grimoire: "EB Garamond";
+  --font-instrument: "Instrument Sans";
+  --font-syne: "Syne";
+  --font-jetbrains: "JetBrains Mono";
+  --font-devanagari: "Noto Sans Devanagari";
+
   --paper: oklch(0.98 0.012 85);
   --paper-deep: oklch(0.955 0.019 82);
   --paper-sunk: oklch(0.93 0.024 80);
@@ -1711,4 +1718,56 @@ button.list-row {
 .app-skin :focus-visible {
   outline: 3px solid #5b7f9e;
   outline-offset: 2px;
+}
+
+/* =========================================================
+   Front page: neo-brutalist layout in off-white and black. Scoped to .land.
+   ========================================================= */
+.land {
+  --ink: #111111;
+  --dark: #111111;
+  --sage: #f5f3ee;
+  --sage-deep: #e9e6de;
+  --paper: #faf9f6;
+  --alert: #a23f34;
+  font-family: "Satoshi", var(--font-instrument), var(--font-devanagari), system-ui, sans-serif;
+  font-weight: 500;
+  color: var(--ink);
+  background: #fff;
+}
+.land h1, .land h2, .land h3, .land .face {
+  font-family: "Cabinet Grotesk", var(--font-devanagari), system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.land .dots {
+  background-color: var(--sage);
+  background-image: radial-gradient(circle, rgb(0 0 0 / 0.1) 1.5px, transparent 1.5px);
+  background-size: 32px 32px;
+}
+.land .box { border: 2px solid #000; box-shadow: 4px 4px 0 0 #000; border-radius: 12px; }
+.land .box-lg { border: 2px solid #000; box-shadow: 8px 8px 0 0 #000; border-radius: 16px; }
+.land .push {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  padding: 0.85rem 1.6rem; border: 2px solid #000; border-radius: 12px; font-weight: 700;
+  text-decoration: none; cursor: pointer; box-shadow: 4px 4px 0 0 #000;
+  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s;
+}
+.land .push-lg { box-shadow: 8px 8px 0 0 #000; }
+.land .push-dark { background: #000; color: #fff; }
+.land .push-light { background: #fff; color: #000; }
+.land .push:hover { transform: translate(4px, 4px); box-shadow: 0 0 0 0 #000; }
+.land .push-lg:hover { box-shadow: 4px 4px 0 0 #000; }
+.land .push:active { transform: translate(4px, 4px); box-shadow: 0 0 0 0 #000; }
+.land a:focus-visible, .land input:focus-visible + label { outline: 3px solid #5b7f9e; outline-offset: 3px; }
+.land .outline-word { -webkit-text-stroke: 2px #000; color: transparent; }
+.land .tile .tile-icon { background: var(--sage-deep); transition: background 0.2s; }
+.land .tile:hover .tile-icon { background: var(--sage); }
+.land .strip { display: flex; width: max-content; animation: land-slide 40s linear infinite; }
+.land .marquee:hover .strip, .land #pause-strip:checked ~ .marquee .strip { animation-play-state: paused; }
+@keyframes land-slide { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .land .strip { animation: none; }
+  .land .push { transition: none; }
 }

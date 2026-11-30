@@ -1,26 +1,22 @@
-# Render Blueprint: the Ally API (Docker, free) and the web app (static site, free).
-# Secrets marked `sync: false` are entered in the Render dashboard on first deploy.
+# Render Blueprint for a hosted demo: the API (Docker, free) and the web app (static site, free).
+# Render asks for the three values marked `sync: false` on first deploy. Keys never go in this file.
+# No phone or calendar settings are listed on purpose, so a hosted demo cannot ring anyone.
+# If Render adds a suffix to either service name, update the three URLs below to match.
 services:
   - type: web
-    name: suraksha-api
+    name: suraksha-atreides-api
     runtime: docker
     plan: free
     rootDir: ally
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
-      - key: DATABASE_URL
-        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: WISPR_API_KEY
+      - key: ALLY_SEED_PASSWORD # shared sign-in password for the demo users
         sync: false
-      - key: LLM_MODEL
-        value: gemini/gemini-3.5-flash-lite
-      - key: LLM_FALLBACK_MODEL
-        value: groq/qwen/qwen3.8-27b
       - key: ALLY_JWT_SECRET
         generateValue: true
       - key: ALLY_HMAC_SECRET
@@ -29,59 +25,29 @@ services:
         generateValue: true
       - key: ALLY_DEVICE_KEY
         generateValue: true
-      - key: ALLY_VAPID_PUBLIC_KEY
-        sync: false
-      - key: ALLY_VAPID_PRIVATE_KEY
-        sync: false
-      - key: ALLY_SEED_PASSWORD
-        sync: false
-      - key: SURAKSHA_DEMO_JOIN_CODE # demo only: unlocks /join and /board
-        sync: false
-      - key: PUBLIC_WEB_URL
-        sync: false
-      - key: CORS_ORIGINS
-        sync: false
-      - key: CONNECT_INSTANCE_ID
-        sync: false
-      - key: CONNECT_CONTACT_FLOW_ID
-        sync: false
-      - key: CONNECT_SOURCE_NUMBER
-        sync: false
-      - key: CONNECT_REGION
-        sync: false
-      - key: AWS_ACCESS_KEY_ID
-        sync: false
-      - key: AWS_SECRET_ACCESS_KEY
-        sync: false
-      - key: AWS_REGION
-        sync: false
-      - key: TWILIO_ACCOUNT_SID
-        sync: false
-      - key: TWILIO_AUTH_TOKEN
-        sync: false
-      - key: TWILIO_FROM_NUMBER
-        sync: false
-      - key: TWILIO_TWIML_URL
-        sync: false
-      - key: CALL_MESSAGE_IN_LINK
-        sync: false
-      - key: TWILIO_SECONDARY_FROM_NUMBER
-        sync: false
-      - key: CALL_PRIMARY_NUMBER
-        sync: false
-      - key: CALL_SECONDARY_NUMBER
-        sync: false
       - key: ALLY_INPROC_SCHEDULER
-        value: "1" # silence after a fall must call family without anyone triggering it
+        value: "1"
+      - key: ALLY_SWEEP_EVERY_S
+        value: "10"
+      - key: FALL_WINDOW_MIN
+        value: "1"
+      - key: ESCALATION_CONTACT_TIMEOUT
+        value: "60"
+      - key: PUBLIC_WEB_URL
+        value: https://suraksha-atreides-web.onrender.com
+      - key: CORS_ORIGINS
+        value: https://suraksha-atreides-web.onrender.com
 
   - type: web
-    name: suraksha-web
+    name: suraksha-atreides-web
     runtime: static
     rootDir: web
     buildCommand: npm ci && npm run build
     staticPublishPath: out
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NEXT_PUBLIC_SURAKSHA_API_URL
-        sync: false
+        value: https://suraksha-atreides-api.onrender.com
       - key: NEXT_PUBLIC_AUTH
         value: jwt

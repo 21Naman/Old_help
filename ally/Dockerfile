@@ -5,4 +5,4 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PORT=8002
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-CMD ["sh", "-c", "python -m uvicorn app:app --host 0.0.0.0 --port ${PORT} --no-access-log"]
+CMD ["sh", "start_hosted.sh"]
